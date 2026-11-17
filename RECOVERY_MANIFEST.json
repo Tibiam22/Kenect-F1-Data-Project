@@ -1,0 +1,104 @@
+{
+  "reconstruction": true,
+  "exact_original_export": false,
+  "logic_tested_by_builder": false,
+  "assets_not_recovered": [
+    "Original Kenect car artwork",
+    "Original videos and screenshots",
+    "Original databases and raw captures"
+  ],
+  "files": {
+    ".gitignore": {
+      "bytes": 69,
+      "sha256": "3c42af0b528fff629f82d09fdea4a70bb23afa9b412b8b4102de14f3f98f05d0"
+    },
+    "pyproject.toml": {
+      "bytes": 462,
+      "sha256": "07407202c2c74e0f87e4091a81b0a0b75e8bc109f88dc488ee6af5c170c83494"
+    },
+    "RECOVERY_NOTES.md": {
+      "bytes": 1247,
+      "sha256": "0935d3635a633d12a49a692a0986a5c9af454e45ce40b936e409a49678253d6c"
+    },
+    "README.md": {
+      "bytes": 4159,
+      "sha256": "aac5e17ba52bc8cb442940f6bf2a244b1eb258967d58899ed345021b46b32c42"
+    },
+    "f1tt/__init__.py": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "f1tt/protocol.py": {
+      "bytes": 2275,
+      "sha256": "2e4d140e6f4c79af63254692550af39f91891fed732093275080a9400b2769d1"
+    },
+    "f1tt/live.py": {
+      "bytes": 7166,
+      "sha256": "135a8412ce1c81187e33b0f8fa75684410e07a0f4e0d44b9cda99fad1d065bf2"
+    },
+    "f1tt/engine.py": {
+      "bytes": 19044,
+      "sha256": "c5828b9313d5b630e94050a96705203def22b478dfaaca714736e19231312ed8"
+    },
+    "f1tt/recording.py": {
+      "bytes": 4975,
+      "sha256": "6d806c06d85142ee595f64563a5e7373494de52bcdd8ab65d9f4865e076f3285"
+    },
+    "f1tt/analysis.py": {
+      "bytes": 5563,
+      "sha256": "cd87924a27f00895a440421069ad73f5a42844d3e38ef71a1368afb2678578c1"
+    },
+    "f1tt/web.py": {
+      "bytes": 4283,
+      "sha256": "1b76a90bd1f8f722dc6917de5a6cfad7445be2ab360f541131f4253ff3a91500"
+    },
+    "f1tt/__main__.py": {
+      "bytes": 2842,
+      "sha256": "171f9f6c24a6ca9125e2c638f42b9238e482e272a74e73433b1fc7f7a6020c9d"
+    },
+    "f1tt/static/live.html": {
+      "bytes": 5123,
+      "sha256": "edaa9faf254be4a0750ac1eb9ec8b39e1ea73fc3c79d26cf1927f431c3fc2e51"
+    },
+    "f1tt/static/app.css": {
+      "bytes": 7441,
+      "sha256": "2b25c3c4ccaf84dbe0a6fda9a78e387463d2055194bf6ad9e273f244c2e5c5f2"
+    },
+    "f1tt/static/live.js": {
+      "bytes": 17913,
+      "sha256": "0cdb3de2cc019b77bc3f1aacff56efcdc56a78ee6e4637de7e6421784b5ba1ec"
+    },
+    "f1tt/static/results.html": {
+      "bytes": 1341,
+      "sha256": "c917ac19d686a9abf01272f647e16238adfd15cb4da7ed5e86add820e243881b"
+    },
+    "f1tt/static/results.js": {
+      "bytes": 3796,
+      "sha256": "19aada03824a3ed46c851dd9eec125ab0de0d8b26c362b074f40f19095fa2513"
+    },
+    "f1tt/static/car.svg": {
+      "bytes": 819,
+      "sha256": "7a5cd0467e8eb4da2a2f2db7ee0ee30ffa032857cceacceffcfcaf7056c4da31"
+    },
+    "tests/__init__.py": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "tests/test_core.py": {
+      "bytes": 9581,
+      "sha256": "6a3046f6e82c391f61537994d4361fa22a11b86a19ff455ccfc216e9d9f9c31a"
+    },
+    "scripts/demo.py": {
+      "bytes": 1306,
+      "sha256": "72b4d5beb72db4f30b814ea0207973536a293582e74dc0f4e1b5244f8ab53ce4"
+    },
+    "docs/LEARNING_ROADMAP.md": {
+      "bytes": 1355,
+      "sha256": "a42f1125c1a25911b2732d2d580edbcf05d5f34c7c86f73548b1877978a4a7ce"
+    },
+    ".github/workflows/test.yml": {
+      "bytes": 308,
+      "sha256": "5859a1c15ba256c3af25135ebd5e7d4d55b166369c24ac6736cc4ef957282d68"
+    }
+  }
+}

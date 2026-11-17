@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320" role="img" aria-label="Car artwork placeholder">
+<rect width="600" height="320" fill="#171717"/>
+<g transform="translate(100 70)">
+<path d="M15 140 70 110 150 100 185 65 255 65 300 100 350 105 385 140Z" fill="#214dff" stroke="#b5c6ff" stroke-width="3"/>
+<path d="M30 145H380M165 100H280M185 65V100" stroke="#eee" stroke-width="9"/>
+<circle cx="105" cy="145" r="40" fill="#0a0a0a" stroke="#555" stroke-width="5"/>
+<circle cx="310" cy="145" r="40" fill="#0a0a0a" stroke="#555" stroke-width="5"/>
+<text x="190" y="125" fill="white" font-family="sans-serif" font-size="23">Kenect</text>
+</g>
+<text x="300" y="280" text-anchor="middle" fill="#aaa" font-family="sans-serif" font-size="15">ARTWORK PLACEHOLDER Â· SELECT YOUR IMAGE IN HOST CONTROLS</text>
+</svg>
