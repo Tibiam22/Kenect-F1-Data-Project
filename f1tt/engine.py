@@ -32,7 +32,11 @@ class Engine:
           time_ms INTEGER, sectors TEXT, valid INTEGER NOT NULL DEFAULT 0,
           valid_flags INTEGER, PRIMARY KEY(session,car,lap));
         """)
+        employee_columns = {r["name"] for r in self.db.execute("PRAGMA table_info(employees)")}
+        if "admin_practice" not in employee_columns:
+            self.db.execute("ALTER TABLE employees ADD COLUMN admin_practice INTEGER NOT NULL DEFAULT 0")
         additions = {
+            "admin_practice": "INTEGER NOT NULL DEFAULT 0",
             "mode": "TEXT NOT NULL DEFAULT 'three_lap'",
             "deadline": "REAL", "current_lap_started_at": "REAL",
             "race_team_id": "INTEGER", "track_id": "INTEGER", "scored_limit": "INTEGER",
@@ -51,11 +55,11 @@ class Engine:
         DROP VIEW IF EXISTS v_lap_facts;
         CREATE VIEW IF NOT EXISTS v_lap_facts AS
         SELECT a.id AS attempt_id,a.employee_id,a.name,a.team,a.mode,a.status,
-               a.track_id,a.session,l.car,l.lap,l.ordinal,l.time_ms,l.valid,
+               a.track_id,a.admin_practice,a.session,l.car,l.lap,l.ordinal,l.time_ms,l.valid,
                json_extract(l.sectors,'$[0]') AS sector1_ms,
                json_extract(l.sectors,'$[1]') AS sector2_ms,
                json_extract(l.sectors,'$[2]') AS sector3_ms,
-               CASE WHEN l.ordinal>1 AND l.valid=1 AND l.time_ms>0 AND
+               CASE WHEN a.admin_practice=0 AND l.ordinal>1 AND l.valid=1 AND l.time_ms>0 AND
                  ((a.mode='timed8' AND a.status IN ('running','completed') AND
                     (a.scored_limit IS NULL OR l.ordinal<=a.scored_limit+1)) OR
                   (a.mode='three_lap' AND a.status='completed' AND l.ordinal IN (2,3)))
@@ -74,6 +78,7 @@ class Engine:
             "UPDATE attempts SET status='aborted',ended=?,reason='receiver restarted' "
             "WHERE status IN ('armed','running')", (self.clock(),)
         )
+        self.reconcile_game_validity()
         self.db.commit()
         self.context = None
         self.current_lap = None
@@ -90,20 +95,37 @@ class Engine:
         self.selected_employee_id = None
         self.blocked = None
 
+    def reconcile_game_validity(self):
+        rows = self.db.execute(
+            """SELECT * FROM laps WHERE valid_flags IS NOT NULL AND time_ms>0
+               AND valid != (valid_flags & 1)"""
+        ).fetchall()
+        for lap in rows:
+            before = self.lap_values(lap)
+            after = {**before, "valid": bool(lap["valid_flags"] & 1)}
+            self.write_lap(lap, after)
+            self.log(lap["attempt_id"], self.clock(), "history", {
+                "car": lap["car"], "lap": lap["lap"], "before": before, "after": after,
+                "reason": "Reconciled with the game lap-validity flag",
+            })
+
     def active(self):
         return self.db.execute(
             "SELECT * FROM attempts WHERE status IN ('armed','running')"
         ).fetchone()
 
-    def employee(self, name, team="", employee_id=None):
+    def employee(self, name, team="", employee_id=None, admin_practice=False):
+        if type(admin_practice) is not bool:
+            raise ValueError("Admin practice must be true or false")
         name, team = name.strip(), team.strip()
         if not name or len(name) > 100 or len(team) > 100:
             raise ValueError("Name is required; names/teams must be at most 100 characters")
         with self.lock:
             eid = employee_id or str(uuid.uuid4())
             self.db.execute(
-                "INSERT INTO employees VALUES(?,?,?) ON CONFLICT(id) DO UPDATE "
-                "SET name=excluded.name,team=excluded.team", (eid, name, team)
+                "INSERT INTO employees(id,name,team,admin_practice) VALUES(?,?,?,?) "
+                "ON CONFLICT(id) DO UPDATE SET name=excluded.name,team=excluded.team,"
+                "admin_practice=excluded.admin_practice", (eid, name, team, admin_practice)
             )
             self.db.commit()
             if self.selected_employee_id is None:
@@ -158,13 +180,14 @@ class Engine:
             self.db.execute(
                 "INSERT INTO attempts(id,employee_id,name,team,session,car,status,"
                 "baseline,started,ended,reason,mode,deadline,current_lap_started_at,"
-                "race_team_id,track_id,scored_limit) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "race_team_id,track_id,scored_limit,admin_practice) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     aid, employee_id, person["name"], team, *self.context,
                     "armed", self.current_lap, now, None, None, mode,
                     now + 480 if mode == "timed8" else None, None,
                     car.get("team_id") if mode == "timed8" else None,
                     self.live.track["id"] if self.live.track["id"] != -1 else None, scored_limit,
+                    person["admin_practice"],
                 )
             )
             self.segment_start = self.current_lap
@@ -409,7 +432,13 @@ class Engine:
                 (lap["attempt_id"], car, number),
             ).fetchone()
         if prior:
-            if all(before[key] == values[key] for key in ("time_ms", "sectors", "valid")):
+            if before["valid"] and not values["valid"]:
+                retained = {**before, "valid": False}
+                self.write_lap(lap, retained)
+                self.log(lap["attempt_id"], now, "history_conflict",
+                         {"car": car, "lap": number, "retained": retained, "received": values})
+                return
+            if values["valid"] and all(before[key] == values[key] for key in ("time_ms", "sectors", "valid")):
                 return
             if prior["kind"] == "history_conflict" and (
                 json.loads(prior["details"])["received"] == values
@@ -482,8 +511,8 @@ class Engine:
             raise ValueError("Operator and correction reason are required")
         if (type(time_ms) is not int or time_ms <= 0 or not isinstance(sectors, list)
                 or len(sectors) != 3 or any(type(v) is not int or v <= 0 for v in sectors)
-                or sum(sectors) != time_ms or type(valid) is not bool):
-            raise ValueError("Enter positive integer milliseconds; the three sectors must total the lap time")
+                or type(valid) is not bool):
+            raise ValueError("Enter a lap time and three positive sector times in integer milliseconds")
         with self.lock, self.db:
             row = self.db.execute(
                 """SELECT l.* FROM laps l JOIN attempts a ON a.id=l.attempt_id
@@ -494,6 +523,19 @@ class Engine:
             if not row:
                 raise ValueError("Choose a recorded lap in an ended attempt")
             before = self.lap_values(row)
+            if valid:
+                recent_game = self.db.execute(
+                    """SELECT kind,details FROM attempt_log WHERE attempt_id=?
+                       AND kind IN ('history','history_conflict')
+                       AND json_extract(details,'$.car')=? AND json_extract(details,'$.lap')=?
+                       ORDER BY id DESC LIMIT 1""", (attempt_id, car, lap),
+                ).fetchone()
+                flags = before["valid_flags"]
+                if flags is None and recent_game:
+                    key = "after" if recent_game["kind"] == "history" else "received"
+                    flags = json.loads(recent_game["details"])[key]["valid_flags"]
+                if flags is not None and not flags & 1:
+                    raise ValueError("F1 25 marked this lap invalid")
             after = dict(time_ms=time_ms, sectors=sectors, valid=valid, valid_flags=None)
             self.write_lap(row, after)
             self.log(attempt_id, now, "correction", {
@@ -605,7 +647,7 @@ class Engine:
     def standings(attempts, final=False):
         by_employee = {}
         for attempt in attempts:
-            if final and attempt["status"] != "completed":
+            if attempt.get("admin_practice") or final and attempt["status"] != "completed":
                 continue
             for lap in attempt["laps"]:
                 if lap["scored"]:
@@ -655,10 +697,11 @@ class Engine:
                 placeholders = ",".join("?" for _ in columns)
                 for row in state.get(table, []):
                     values = [
-                        row.get(column, "three_lap" if column == "mode" else None)
+                        row.get(column, {"mode": "three_lap", "admin_practice": 0}.get(column))
                         for column in columns
                     ]
                     self.db.execute(f"INSERT INTO {table} VALUES({placeholders})", values)
+            self.reconcile_game_validity()
 
     def close(self):
         self.db.close()

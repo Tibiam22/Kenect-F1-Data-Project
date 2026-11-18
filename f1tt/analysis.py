@@ -31,9 +31,12 @@ def analyze(attempt, reference=None):
     best = min(valid, key=lambda lap: (lap["time_ms"], lap["ordinal"]))
     result["best_lap_ms"] = best["time_ms"]
     result["spread_ms"] = max(lap["time_ms"] for lap in valid) - best["time_ms"]
-    result["theoretical_best_ms"] = sum(
-        min(lap["sectors"][index] for lap in valid) for index in range(3)
-    )
+    sector_bests = [
+        min((lap["sectors"][index] for lap in valid if lap["sectors"][index] > 0), default=None)
+        for index in range(3)
+    ]
+    if all(sector_bests):
+        result["theoretical_best_ms"] = sum(sector_bests)
     result["notes"].append(
         f"{len(valid)} valid full lap(s), {invalid} invalid, {pending} pending."
     )
@@ -41,7 +44,7 @@ def analyze(attempt, reference=None):
         result["notes"].append(
             f"Fastest-to-slowest valid lap spread: {result['spread_ms'] / 1000:.3f}s."
         )
-    if reference:
+    if reference and all(best["sectors"]):
         deltas = [best["sectors"][i] - reference["sectors"][i] for i in range(3)]
         result["sector_deltas_ms"] = deltas
         focus = max(range(3), key=lambda i: deltas[i])
@@ -51,7 +54,7 @@ def analyze(attempt, reference=None):
                 f"Sector {focus + 1} was {deltas[focus] / 1000:.3f}s slower than "
                 "the reference lap. Start your next comparison there."
             )
-    gap = best["time_ms"] - result["theoretical_best_ms"]
+    gap = best["time_ms"] - (result["theoretical_best_ms"] or best["time_ms"])
     if gap > 0:
         result["notes"].append(
             f"Your best valid sectors suggest {gap / 1000:.3f}s of theoretical "
@@ -70,7 +73,7 @@ def results_dataset(state):
     for attempt in reversed(state["attempts"]):
         candidates = []
         for other in state["attempts"]:
-            if other["status"] != "completed":
+            if other["status"] != "completed" or other.get("admin_practice"):
                 continue
             if attempt.get("track_id") is not None:
                 if other.get("track_id") != attempt["track_id"]:
@@ -78,7 +81,7 @@ def results_dataset(state):
             elif other["session"] != attempt["session"]:
                 continue
             for lap in valid_laps(other):
-                if not lap.get("scored", True):
+                if not lap.get("scored", True) or not all(lap["sectors"]):
                     continue
                 candidates.append({
                     "name": other["name"], "team": other["team"],

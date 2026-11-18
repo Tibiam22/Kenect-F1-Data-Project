@@ -6,7 +6,7 @@
 <header><h1>Host controls</h1><nav><a href="/">Live dashboard</a><a href="/results">Session Results</a></nav></header>
 <p id="connection" role="status">Waiting for receiver</p><p id="error" role="alert"></p>
 <main class="card manager"><h2>Attempts and drivers</h2>
-<form id="employee-form"><input id="employee-name" aria-label="Employee name" maxlength="100" placeholder="Employee name" required><button id="add-employee">Add employee</button></form>
+<form id="employee-form"><input id="employee-name" aria-label="Employee name" maxlength="100" placeholder="Employee name" required><label><input type="checkbox" id="admin-practice"> Admin practice (unranked)</label><button id="add-employee">Add employee</button></form>
 <select id="employee" aria-label="Selected employee"></select><button id="delete-employee" type="button" disabled>Delete employee</button><button id="start" disabled>Start attempt</button><button id="end" disabled>End attempt</button>
 <p id="completed-attempts"></p><div class="host-clock"><p id="stage">Ready</p><strong id="timer" role="timer" aria-label="Attempt time remaining">08:00</strong></div>
 <p id="attempt-readiness" role="status">Connecting to the receiver…</p>

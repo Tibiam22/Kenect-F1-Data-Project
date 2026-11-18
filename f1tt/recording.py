@@ -59,7 +59,8 @@ class Service:
             payload = dict(payload)
             if command == "employee":
                 result = self.engine.employee(
-                    payload["name"], payload.get("team", ""), payload.get("id")
+                    payload["name"], payload.get("team", ""), payload.get("id"),
+                    payload.get("admin_practice", False)
                 )
                 payload["id"] = result
             elif command == "delete_employee":

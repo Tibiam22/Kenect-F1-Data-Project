@@ -1,17 +1,17 @@
 const $=id=>document.getElementById(id);
 let lastVersion='',loading=false;
 const reviewDialog=$('review-dialog');
-const fmt=ms=>ms==null?'—':`${Math.floor(ms/60000)}:${(ms%60000/1000).toFixed(3).padStart(6,'0')}`;
+const fmt=ms=>!(ms>0)?'—':`${Math.floor(ms/60000)}:${(ms%60000/1000).toFixed(3).padStart(6,'0')}`;
 let data={employees:[],sessions:[]};
 function el(tag,text){const e=document.createElement(tag);if(text!=null)e.textContent=text;return e}
 function render(){
  const sessions=data.sessions.filter(s=>!$('driver-filter').value||s.employee_id===$('driver-filter').value),previous=$('attempt-filter').value;
- $('attempt-filter').replaceChildren();for(const s of sessions){const option=el('option',`${s.name} · ${s.team} · ${s.attempt_number==null?'Unnumbered':'Attempt '+s.attempt_number} · ${s.status}`);option.value=s.id;$('attempt-filter').append(option)}
+ $('attempt-filter').replaceChildren();for(const s of sessions){const option=el('option',`${s.name} · ${s.team} · ${s.attempt_number==null?'Unnumbered':'Attempt '+s.attempt_number} · ${s.admin_practice?'Admin practice · ':''}${s.status}`);option.value=s.id;$('attempt-filter').append(option)}
  if(sessions.some(s=>s.id===previous))$('attempt-filter').value=previous;
  const s=sessions.find(s=>s.id===$('attempt-filter').value);$('results').replaceChildren();$('report').hidden=!s||readOnly;
  $('open-review').hidden=!s||readOnly;
  if(!s){$('status').textContent='No attempts for this driver';return}
- $('status').textContent=`${s.name} · ${s.team} · ${s.attempt_number==null?'Unnumbered':'Attempt '+s.attempt_number} · ${s.mode==='timed8'?'8-minute attempt':'Historical three-lap attempt'} · ${s.status}${s.provisional?' (provisional)':''}${s.reason?' · '+s.reason:''}`;
+ $('status').textContent=`${s.name} · ${s.team} · ${s.attempt_number==null?'Unnumbered':'Attempt '+s.attempt_number} · ${s.mode==='timed8'?'8-minute attempt':'Historical three-lap attempt'} · ${s.admin_practice?'Admin practice · ':''}${s.status}${s.provisional?' (provisional)':''}${s.reason?' · '+s.reason:''}`;
  $('report').href='/api/attempts/'+encodeURIComponent(s.id)+'/report';$('report').download='kenect-'+s.id+'.html';
  const summary=el('section');summary.className='card summary';
  for(const[label,value]of [['Best scored lap',fmt(s.best_ms)],['Valid / invalid',`${s.analysis.valid_laps} / ${s.analysis.invalid_laps}`],['Consistency spread',s.analysis.spread_ms==null?'—':(s.analysis.spread_ms/1000).toFixed(3)+'s'],['Theoretical best',fmt(s.analysis.theoretical_best_ms)]]){const card=el('div');card.append(el('small',label),el('strong',value));summary.append(card)}

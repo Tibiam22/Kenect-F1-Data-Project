@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 from f1tt.protocol import decode, PacketError
 from f1tt.engine import Engine
 from f1tt.recording import Service, Recording, replay
-from f1tt.analysis import analyze, report
+from f1tt.analysis import analyze, report, results_dataset
 from f1tt.web import server
 
 
@@ -84,6 +84,49 @@ class RecoveryTests(unittest.TestCase):
         for bad in (b"", raw[:-1], raw + b"\0", struct.pack("<H",2024) + raw[2:]):
             with self.assertRaises(PacketError):
                 decode(bad)
+
+    def test_game_lap_flag_controls_validity_despite_sector_rounding(self):
+        self.start()
+        self.at(1010, 2, 3)
+        self.at(1100, 3, 4)
+        self.at(1190, 4, 5)
+        payload = bytearray(history([60000, (27908, 18417, 34371), 70000], 6))
+        second = len(header(11, 6)) + 7 + 14
+        struct.pack_into("<I", payload, second, 80697)
+        payload[second + 13] = 1  # The game says the lap is valid.
+        payload[second + 27] = 14  # Valid sector flags cannot make a lap valid.
+        self.service.packet(payload)
+        self.service.command("end", {})
+        state = self.engine.snapshot()
+        self.assertEqual(state["standings"][0]["best_ms"], 80697)
+        self.assertEqual(state["standings"][0]["best_sectors"], [27908, 18417, 34371])
+        self.assertFalse(state["attempts"][0]["laps"][2]["valid"])
+
+        # A pre-upgrade recording may already contain an invalid result due
+        # solely to the sector-sum rule.
+        legacy = self.engine.export_state()
+        legacy["laps"][1]["valid"] = 0
+        restored = Engine(clock=lambda: self.now)
+        self.addCleanup(restored.close)
+        restored.restore_state(legacy)
+        self.assertEqual(restored.snapshot()["standings"][0]["best_ms"], 80697)
+
+    def test_admin_practice_can_score_personal_results_without_ranking(self):
+        self.complete()
+        admin = self.service.command("employee", {"name": "Host", "admin_practice": True})
+        self.service.packet(participants(7))
+        aid = self.service.command("start", {"employee_id": admin})
+        self.at(1200, 5, 8)
+        self.at(1270, 6, 9)
+        self.service.packet(history([60000, 91000, 90000, 60000, 70000], 10))
+        self.service.command("end", {})
+        state = self.engine.snapshot()
+        self.assertEqual([row["employee_id"] for row in state["standings"]], [self.person])
+        practice = next(row for row in state["attempts"] if row["id"] == aid)
+        self.assertEqual(practice["best_ms"], 70000)
+        self.assertTrue(practice["admin_practice"])
+        result = next(row for row in results_dataset(state)["sessions"] if row["id"] == aid)
+        self.assertEqual(result["reference"]["time_ms"], 90000)
 
     def test_game_team_not_employee_department(self):
         self.start()

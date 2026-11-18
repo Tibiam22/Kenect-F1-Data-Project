@@ -86,3 +86,20 @@ runbook to verify timing parity and Quest stability on the intended equipment.
 
 The host can download a printable attempt report or open a draft in their email
 app. To share the report as a PDF, print it to PDF and attach it to the draft.
+
+## Admin practice and on-track recovery
+
+In Host controls, enter your name, check **Admin practice (unranked)**, and
+click **Add employee**. Select that profile for your runs. Use **Map reference**
+to compare against your own best or the official event best. Admin attempts
+appear in attempt history and their times stay out of official standings,
+sector benchmarks, and the standings export.
+
+For a spin, let the driver recover safely. If needed, use F1 25’s **Reset to
+Track** control where the game mode allows it. The attempt clock keeps running
+and F1 25 determines lap validity. Avoid Flashback during official runs.
+Flashbacks or lap counter rollbacks abort the attempt and require a new game
+session. When a reset forces a new session, start a fresh attempt.
+
+Lap validity comes from the game's full-lap flag. A small difference between
+lap time and the sum of the sectors leaves both reported values intact.

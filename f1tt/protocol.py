@@ -52,15 +52,9 @@ def history_lap(lap):
     ]
     total = int(lap.lap_time_in_ms)
     flags = int(lap.lap_valid_bit_flags)
-    valid = (
-        flags & 15 == 15
-        and total > 0
-        and all(value > 0 for value in sectors)
-        and sum(sectors) == total
-    )
     return {
         "time_ms": total,
         "sectors": sectors,
-        "valid": bool(valid),
+        "valid": bool(flags & 1),
         "valid_flags": flags,
     }

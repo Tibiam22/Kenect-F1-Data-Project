@@ -23,7 +23,7 @@ ASSETS = {
     "car.svg": "image/svg+xml",
 }
 COMMANDS = {
-    "employees": ("employee", {"name", "team", "id"}),
+    "employees": ("employee", {"name", "team", "id", "admin_practice"}),
     "delete-employee": ("delete_employee", {"employee_id"}),
     "select": ("select", {"employee_id"}),
     "start": ("start", {"employee_id"}),
@@ -134,11 +134,11 @@ def create_app(service, port, read_only=False, stopping=None):
     def export():
         if read_only:
             return error(404, "Not found")
-        attempts = service.snapshot()["attempts"]
+        attempts = [a for a in service.snapshot()["attempts"] if not a["admin_practice"]]
         if any(a["provisional"] for a in attempts):
             return error(409, "End the active attempt before exporting")
         if any(a["status"] == "completed" and not a["reviewed"] for a in attempts):
-            return error(409, "Review all completed attempts before exporting")
+            return error(409, "Review all completed official attempts before exporting")
         rows = service.engine.standings(attempts, final=True)
         return Response(standings_csv(rows), media_type="text/csv",
                         headers={"Content-Disposition": 'attachment; filename="kenect-standings.csv"'})

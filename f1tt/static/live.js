@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-const fmt=ms=>ms==null?'—':`${Math.floor(ms/60000)}:${(ms%60000/1000).toFixed(3).padStart(6,'0')}`;
+const fmt=ms=>!(ms>0)?'—':`${Math.floor(ms/60000)}:${(ms%60000/1000).toFixed(3).padStart(6,'0')}`;
 const hostPage=document.body.dataset.page==='host';
 const artKey='kenect-recovered-art',referenceKey='kenect-reference-mode';
 const ns='http://www.w3.org/2000/svg';
@@ -61,8 +61,9 @@ $('employee-form').onsubmit=async event=>{
  const input=$('employee-name'),name=input.value.trim();
  $('add-employee').disabled=true;
  try{
-  if(await post('employees',{name})){
+  if(await post('employees',{name,admin_practice:$('admin-practice').checked})){
    if(input.value.trim()===name)input.value='';
+   $('admin-practice').checked=false;
    showEmployeeNotice('Added '+name+'.');
   }
  }finally{$('add-employee').disabled=false}
@@ -125,7 +126,11 @@ function employeeId(active){return active?.employee_id||state.selected_employee_
 function calculateBenchmarks(s){
  benchmarks={event:[Infinity,Infinity,Infinity],personal:new Map()};
  for(const a of s.attempts){if(a.status!=='completed')continue;const personal=benchmarks.personal.get(a.employee_id)||[Infinity,Infinity,Infinity];
- for(const l of a.laps){if(!l.scored||!l.sectors)continue;l.sectors.forEach((v,i)=>{benchmarks.event[i]=Math.min(benchmarks.event[i],v);personal[i]=Math.min(personal[i],v)})}
+ for(const l of a.laps){if(!l.scored||!l.sectors)continue;l.sectors.forEach((v,i)=>{
+  if(!(v>0))return;
+  if(!a.admin_practice)benchmarks.event[i]=Math.min(benchmarks.event[i],v);
+  personal[i]=Math.min(personal[i],v);
+ })}
  benchmarks.personal.set(a.employee_id,personal)}
 }
 function comparison(time,index,id,valid=true,excluded=false){
@@ -133,7 +138,11 @@ function comparison(time,index,id,valid=true,excluded=false){
  if(!valid)return{colour:'gray',label:'Invalid lap'};
  if(!(time>0))return{colour:'gray',label:'Awaiting sector'};
  if(!id)return{colour:'gray',label:'Select a driver'};
- if(time<=benchmarks.event[index])return{colour:'purple',label:'Event best'};
+ const admin=state.employees.find(person=>person.id===id)?.admin_practice||
+  state.attempts.some(attempt=>attempt.employee_id===id&&attempt.admin_practice);
+ if(admin&&Number.isFinite(benchmarks.event[index])&&time<=benchmarks.event[index])
+  return{colour:'green',label:time<benchmarks.event[index]?'Faster than event best (practice)':'Matched event best (practice)'};
+ if(!admin&&time<=benchmarks.event[index])return{colour:'purple',label:'Event best'};
  if(time<=(benchmarks.personal.get(id)?.[index]??Infinity))return{colour:'green',label:'Personal best'};
  return{colour:'yellow',label:'Slower than personal best'};
 }
@@ -195,8 +204,8 @@ function sectorValues(s,active,id){
 }
 function chooseReference(s,id){
  let best=null;
- for(const a of s.attempts){if(!['running','completed'].includes(a.status))continue;if(referenceMode!=='event'&&a.employee_id!==id)continue;
- for(const l of a.laps){if(!l.scored||!l.sectors)continue;if(!best||l.time_ms<best.time_ms)best={...l,name:a.name}}}
+ for(const a of s.attempts){if(!['running','completed'].includes(a.status))continue;if(referenceMode==='event'?a.admin_practice:a.employee_id!==id)continue;
+ for(const l of a.laps){if(!l.scored||!l.sectors?.every(value=>value>0))continue;if(!best||l.time_ms<best.time_ms)best={...l,name:a.name}}}
  return best;
 }
 function delta(index){
@@ -345,7 +354,7 @@ function renderAttemptList(attempts){
   const name=element('span');
   name.append(element('strong',attempt.name),element('small',
    `${attemptLabel(attempt)} · ${attempt.team} · ${new Date(attempt.started*1000).toLocaleString()}`));
-  button.append(name,element('span',attemptStatus(attempt)),element('span',attempt.best_ms==null?'—':'Best '+fmt(attempt.best_ms)));
+  button.append(name,element('span',attemptStatus(attempt)+(attempt.admin_practice?' · Practice':'')),element('span',attempt.best_ms==null?'—':'Best '+fmt(attempt.best_ms)));
   button.onclick=()=>{
    openedAttemptId=attempt.id;
    $('email').value='';
@@ -357,13 +366,19 @@ function renderAttemptList(attempts){
  }
 }
 function renderAttemptDetails(attempt){
- const version=JSON.stringify([attempt.id,attempt.status,attempt.reason,attempt.best_ms,attempt.laps]);
+ const eventBest=attempt.admin_practice?state.standings[0]?.best_ms:null;
+ const version=JSON.stringify([attempt.id,attempt.status,attempt.reason,attempt.best_ms,attempt.laps,eventBest]);
  if(version===attemptDetailVersion)return;
  attemptDetailVersion=version;
  $('attempt-title').textContent=`${attempt.name} · ${attemptLabel(attempt)}`;
  const details=$('attempt-detail');
- details.replaceChildren(element('p',`${attempt.team} · ${attemptStatus(attempt)}${attempt.reason?' · '+attempt.reason:''}`),
-  element('p','Best scored lap: '+fmt(attempt.best_ms)));
+ details.replaceChildren(element('p',`${attempt.team} · ${attemptStatus(attempt)}${attempt.admin_practice?' · Admin practice':''}${attempt.reason?' · '+attempt.reason:''}`),
+  element('p',(attempt.admin_practice?'Personal best for this attempt: ':'Best scored lap: ')+fmt(attempt.best_ms)));
+ if(eventBest!=null&&attempt.best_ms!=null){
+  const gap=attempt.best_ms-eventBest;
+  const sign=gap>0?'+':gap<0?'−':'';
+  details.append(element('p',`${sign}${(Math.abs(gap)/1000).toFixed(3)} s vs official event best`));
+ }
  const report=$('attempt-report');
  report.href='/api/attempts/'+encodeURIComponent(attempt.id)+'/report';
  report.download='kenect-'+attempt.id+'.html';
@@ -416,7 +431,7 @@ function render(s){
  updateDrs(telemetryFresh?live.status.drs_open:null);
  for(const pedal of ['throttle','brake']){const v=Number.isFinite(t[pedal])?Math.round(Math.max(0,Math.min(1,t[pedal]))*100):null;$(pedal).style.width=(v||0)+'%';$(pedal+'-value').textContent=v==null?'—':v+'%'}
  $('lap').textContent=lap.number||'—';$('lap-time').textContent=fmt(lap.time_ms);$('validity').textContent=!fresh(live,2)?'Lap data stale':lap.invalid?'Current lap invalid':'Current lap valid';
- const rank=s.standings.findIndex(r=>r.employee_id===id);$('position').textContent=rank<0?'Unranked':'P'+s.standings[rank].position;$('position-name').textContent=person?person.name+(s.standings[rank]?.provisional?' · provisional':''):'Select a driver';
+ const rank=s.standings.findIndex(r=>r.employee_id===id);$('position').textContent=active?.admin_practice||person?.admin_practice?'Admin practice':rank<0?'Unranked':'P'+s.standings[rank].position;$('position-name').textContent=person?person.name+(s.standings[rank]?.provisional?' · provisional':''):'Select a driver';
  calculateBenchmarks(s);sectorValues(s,active,id);reference=chooseReference(s,id);$('reference').textContent=reference?`vs ${reference.name} · best lap ${fmt(reference.time_ms)}`:'No valid reference lap yet';updateMap();
  $('car-team').textContent=live.car.team?`${live.car.team} · ${live.car.driver||''}`:'Waiting for participant data';
  const display=(v,suffix='')=>Number.isFinite(v)?v.toFixed(0)+suffix:'—',tyres=live.tyres,status=live.status;
@@ -444,7 +459,7 @@ function renderHost(s,active,id,lapFresh,live){
  if(roster!==rosterVersion){
   rosterVersion=roster;
   $('employee').replaceChildren(new Option('Select an employee',''));
-  for(const person of s.employees)$('employee').add(new Option(person.name,person.id));
+  for(const person of s.employees)$('employee').add(new Option(person.name+(person.admin_practice?' · Admin practice':''),person.id));
  }
  const selected=s.selected_employee_id||'';
  if($('employee').value!==selected)$('employee').value=selected;
