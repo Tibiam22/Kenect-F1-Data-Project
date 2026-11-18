@@ -12,7 +12,7 @@
    Firewall profile. For a separate TV browser, also allow inbound TCP 8085 from
    the display device on that profile. The host dashboard uses loopback on
    port 8080. Use the [README](../README.md) startup command.
-4. Open `http://127.0.0.1:8080` on the laptop and select **Host controls**. Open
+4. Open **Host controls** at `http://127.0.0.1:8080/host` on the laptop. Open
    `http://LAPTOP_IP:8085` on the separate display, select **TV view** and use
    full screen. A second laptop browser can also use
    `http://127.0.0.1:8085`. If the TV lacks a working browser, use HDMI from the

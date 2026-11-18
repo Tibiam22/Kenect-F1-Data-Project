@@ -45,7 +45,7 @@ reviewed drivers. Try a correction to see the export require another review.
 .\.venv\Scripts\python.exe -m f1tt live --database data\rehearsal.sqlite --recording data\rehearsal-001.jsonl --spectator-port 8085
 ```
 
-Open [Host controls](http://127.0.0.1:8080) on the receiver laptop. Open
+Open [Host controls](http://127.0.0.1:8080/host) on the receiver laptop. Open
 `http://LAPTOP_IP:8085` on the TV or spectator device. The spectator listener
 rejects host commands and serves live updates via SSE. Use a new capture filename
 each time. Reuse the event database on a receiver restart and use a fresh one

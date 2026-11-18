@@ -91,8 +91,12 @@ def create_app(service, port, read_only=False, stopping=None):
 
     @app.get("/")
     @app.get("/results")
+    @app.get("/host")
     def page(request: Request):
-        name = "live.html" if request.url.path == "/" else "results.html"
+        path = request.url.path
+        if path == "/host" and read_only:
+            return error(404, "Not found")
+        name = {"/": "live.html", "/results": "results.html", "/host": "host.html"}[path]
         html = (STATIC / name).read_text(encoding="utf-8")
         if read_only:
             html = html.replace("<body", '<body data-read-only="true"', 1)

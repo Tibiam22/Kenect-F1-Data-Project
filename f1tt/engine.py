@@ -520,8 +520,15 @@ class Engine:
         with self.lock:
             now = self.clock()
             attempts = []
+            completed_counts = {}
             for row in self.db.execute("SELECT * FROM attempts ORDER BY started,id"):
                 attempt = dict(row)
+                if attempt["status"] == "completed":
+                    employee_id = attempt["employee_id"]
+                    completed_counts[employee_id] = completed_counts.get(employee_id, 0) + 1
+                    attempt["attempt_number"] = completed_counts[employee_id]
+                else:
+                    attempt["attempt_number"] = None
                 attempt["laps"] = [
                     dict(lap) for lap in self.db.execute(
                         "SELECT * FROM laps WHERE attempt_id=? ORDER BY ordinal,car,lap",
@@ -585,7 +592,8 @@ class Engine:
                 "employees": [
                     dict(row) for row in self.db.execute("SELECT * FROM employees ORDER BY name,id")
                 ],
-                "attempts": attempts, "standings": self.standings(attempts),
+                "attempts": attempts, "completed_counts": completed_counts,
+                "standings": self.standings(attempts),
                 "telemetry": dict(self.telemetry), "live": self.live.snapshot(),
                 "session": self.context, "current_lap": self.current_lap,
                 "selected_employee_id": self.selected_employee_id,

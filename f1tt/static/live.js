@@ -1,5 +1,7 @@
 const $=id=>document.getElementById(id);
 const fmt=ms=>ms==null?'—':`${Math.floor(ms/60000)}:${(ms%60000/1000).toFixed(3).padStart(6,'0')}`;
+const hostPage=document.body.dataset.page==='host';
+const artKey='kenect-recovered-art',referenceKey='kenect-reference-mode';
 const ns='http://www.w3.org/2000/svg';
 let state=null, gaugeState=null, selectedSplits=[], reference=null, leaders=[];
 let standingsVersion='',attemptsVersion='',rosterVersion='';
@@ -10,12 +12,24 @@ try{Object.assign(columns,JSON.parse(localStorage.getItem(columnKey)||'{}'))}cat
 const fresh=(live,kind)=>live.updated?.[kind]!=null&&state.server_now-live.updated[kind]<5;
 function element(tag,text){const e=document.createElement(tag);if(text!=null)e.textContent=text;return e}
 function svg(tag,attributes){const e=document.createElementNS(ns,tag);Object.entries(attributes).forEach(([k,v])=>e.setAttribute(k,v));return e}
-function setView(view){document.body.dataset.view=view;try{sessionStorage.setItem('kenect-view',view)}catch{}}
-$('tv').onclick=()=>setView('tv');
-$('host').onclick=()=>{setView('host');if(state)render(state)};
-$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('error').textContent='Use your browser full-screen control.'}};
-try{setView(sessionStorage.getItem('kenect-view')==='host'?'host':'tv')}catch{}
-if(document.body.dataset.readOnly==='true')setView('tv');
+if(!hostPage){
+ function setView(view){
+  document.body.dataset.view=view;
+  $('tv').setAttribute('aria-pressed',String(view==='tv'));
+  try{sessionStorage.setItem('kenect-view',view)}catch{}
+ }
+ $('tv').onclick=()=>setView(document.body.dataset.view==='tv'?'dashboard':'tv');
+ $('full').onclick=async()=>{
+  try{
+   if(document.fullscreenElement)await document.exitFullscreen();
+   else await document.documentElement.requestFullscreen();
+  }catch{$('error').textContent='Use your browser full-screen control.'}
+ };
+ document.addEventListener('fullscreenchange',()=>{
+  $('full').setAttribute('aria-pressed',String(Boolean(document.fullscreenElement)));
+ });
+ try{setView(sessionStorage.getItem('kenect-view')==='dashboard'?'dashboard':'tv')}catch{}
+}
 async function post(path,body){
  try{
   const response=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -35,6 +49,13 @@ function showEmployeeNotice(message){
  notice.textContent=message;
  noticeTimer=setTimeout(()=>{notice.textContent=''},4000);
 }
+const deleteDialog=$('delete-confirmation');
+let pendingDeletion=null, deleting=false, referenceMode='driver';
+try{referenceMode=localStorage.getItem(referenceKey)||'driver'}catch{}
+function applyArt(art){
+ $('car-art').src=art&&/^data:image\/(png|jpeg|webp);base64,/.test(art)?art:'/car.svg';
+}
+if(hostPage){
 $('employee-form').onsubmit=async event=>{
  event.preventDefault();
  const input=$('employee-name'),name=input.value.trim();
@@ -46,8 +67,6 @@ $('employee-form').onsubmit=async event=>{
   }
  }finally{$('add-employee').disabled=false}
 };
-const deleteDialog=$('delete-confirmation');
-let pendingDeletion=null, deleting=false;
 $('delete-employee').onclick=()=>{
  const employee=state?.employees.find(person=>person.id===$('employee').value);
  if(!employee)return;
@@ -74,17 +93,33 @@ deleteDialog.onclose=async()=>{
 $('employee').onchange=()=>{if($('employee').value)post('select',{employee_id:$('employee').value})};
 $('start').onclick=()=>post('start',{employee_id:$('employee').value});
 $('end').onclick=()=>post('end',{});
-$('reference-mode').onchange=()=>{if(state)render(state)};
+$('reference-mode').value=referenceMode;
+$('reference-mode').onchange=()=>localStorage.setItem(referenceKey,$('reference-mode').value);
 $('art-input').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
  try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2*1024*1024)throw Error('Choose PNG/JPEG/WebP up to 2 MB');
  const image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file)});
- const probe=new Image();probe.src=image;await probe.decode();localStorage.setItem('kenect-recovered-art',image);$('car-art').src=image;
+ const probe=new Image();probe.src=image;await probe.decode();localStorage.setItem(artKey,image);
  }catch(error){$('error').textContent=error.message}
 };
-$('art-reset').onclick=()=>{try{localStorage.removeItem('kenect-recovered-art')}catch{}$('car-art').src='/car.svg'};
-try{const art=localStorage.getItem('kenect-recovered-art');if(art&&/^data:image\/(png|jpeg|webp);base64,/.test(art))$('car-art').src=art}catch{}
+$('art-reset').onclick=()=>{try{localStorage.removeItem(artKey)}catch{}$('art-input').value=''};
 document.querySelectorAll('[data-column]').forEach(input=>{input.checked=columns[input.dataset.column];input.onchange=()=>{columns[input.dataset.column]=input.checked;try{localStorage.setItem(columnKey,JSON.stringify(columns))}catch{}applyColumns()}});
+}else{
+ try{applyArt(localStorage.getItem(artKey))}catch{}
+}
+window.addEventListener('storage',event=>{
+ if(event.key===artKey&&!hostPage)applyArt(event.newValue);
+ if(event.key===referenceKey){
+  referenceMode=event.newValue||'driver';
+  if(hostPage)$('reference-mode').value=referenceMode;
+  else if(state)render(state);
+ }
+ if(event.key===columnKey){
+  columns={1:true,2:true,3:true,...JSON.parse(event.newValue||'{}')};
+  document.querySelectorAll('[data-column]').forEach(input=>{input.checked=columns[input.dataset.column]});
+  applyColumns();
+ }
+});
 function applyColumns(){document.querySelectorAll('[data-sector]').forEach(e=>e.hidden=!columns[e.dataset.sector])}
 function employeeId(active){return active?.employee_id||state.selected_employee_id}
 function calculateBenchmarks(s){
@@ -160,7 +195,7 @@ function sectorValues(s,active,id){
 }
 function chooseReference(s,id){
  let best=null;
- for(const a of s.attempts){if(!['running','completed'].includes(a.status))continue;if($('reference-mode').value!=='event'&&a.employee_id!==id)continue;
+ for(const a of s.attempts){if(!['running','completed'].includes(a.status))continue;if(referenceMode!=='event'&&a.employee_id!==id)continue;
  for(const l of a.laps){if(!l.scored||!l.sectors)continue;if(!best||l.time_ms<best.time_ms)best={...l,name:a.name}}}
  return best;
 }
@@ -245,7 +280,7 @@ function syncMapVisibility(){
  updateMap();
  scheduleRotation();
 }
-new IntersectionObserver(([entry])=>{
+if(!hostPage)new IntersectionObserver(([entry])=>{
  mapVisible=entry.isIntersecting;
  syncMapVisibility();
 }).observe($('map'));
@@ -263,17 +298,8 @@ function reportActions(a,s){
 }
 function render(s){
  state=s;
- const roster=JSON.stringify(s.employees);
- if(roster!==rosterVersion){
-  rosterVersion=roster;
-  $('employee').replaceChildren(new Option('Select an employee',''));
-  for(const person of s.employees)$('employee').add(new Option(person.name,person.id));
- }
- const selected=s.selected_employee_id||'';
- if($('employee').value!==selected)$('employee').value=selected;
  const active=s.attempts.find(a=>a.provisional),id=employeeId(active),person=s.employees.find(e=>e.id===id),live=s.live;
  const t=fresh(live,6)?s.telemetry:{},lap=live.lap;
- $('driver-name').textContent=active?.name||person?.name||'Select a driver';
  const remaining=active?.remaining_seconds;
  $('timer').textContent=remaining==null?'08:00':`${Math.floor(Math.ceil(remaining)/60).toString().padStart(2,'0')}:${(Math.ceil(remaining)%60).toString().padStart(2,'0')}`;
  const stage=active?.phase==='finish_current_lap'?'Time up · finish current lap':
@@ -289,8 +315,11 @@ function render(s){
  const connection=streamConnected?freshness+(s.blocked?' · '+s.blocked:''):'Dashboard disconnected · reconnecting';
  if($('connection').textContent!==connection)$('connection').textContent=connection;
  $('connection').dataset.fresh=String(streamConnected&&lapFresh&&telemetryFresh);
- $('receiver-status').textContent=`${s.receiver.received} datagrams received · ${s.receiver.rejected} rejected${s.receiver.last_error?' · '+s.receiver.last_error:''}`;
- updateAttemptControls(active,id,lapFresh,live,s.blocked);
+ if(hostPage){
+  renderHost(s,active,id,lapFresh,live);
+  return;
+ }
+ $('driver-name').textContent=active?.name||person?.name||'Select a driver';
  const hasSpeed=Number.isFinite(t.speed);$('speed').textContent=hasSpeed?t.speed:'—';$('gear').textContent=t.gear==null?'—':t.gear===-1?'R':t.gear===0?'N':t.gear;$('rpm').textContent=t.engine_rpm==null?'—':t.engine_rpm.toLocaleString();
  const fill=rpmFill(t,live,s.session);$('arc').style.transition=fill.shift?'none':'';$('arc').setAttribute('stroke-dasharray',`${fill.fill} 100`);
  $('gauge').setAttribute('aria-label',`Speed ${t.speed??'unavailable'} kilometres per hour, gear-relative RPM bar ${fill.fill.toFixed(0)} percent`);
@@ -319,16 +348,47 @@ function render(s){
  s.standings.forEach(r=>{const tr=tableRow($('ranks'),[r.position,r.name+(r.provisional?' (live)':''),r.team,fmt(r.best_ms),r.gap_ms?'+'+(r.gap_ms/1000).toFixed(3)+' s':'0.000 s',...sectorCells(r.best_sectors,r.employee_id)]);if(r.employee_id===id)tr.className='current'});
  applyColumns();scroll.scrollTop=scrollTop;scroll.scrollLeft=scrollLeft;
  }
- if(document.body.dataset.readOnly!=='true'&&document.body.dataset.view==='host'){
-  const version=JSON.stringify(s.attempts.map(a=>[a.id,a.status,a.reason,a.laps]));
-  if(version!==attemptsVersion){
-   attemptsVersion=version;
- $('attempts').replaceChildren();
- if(document.body.dataset.readOnly!=='true')for(const a of [...s.attempts].reverse()){const block=element('div');block.className='attempt';block.append(element('p',`${a.name} · ${a.team} · ${a.status}${a.reason?' · '+a.reason:''}`),reportActions(a,s));const table=element('table'),head=element('thead'),body=element('tbody');tableRow(head,['Lap','Time','S1','S2','S3','Status']);for(const l of a.laps)tableRow(body,[`${l.ordinal}${l.practice?' · excluded':''}`,fmt(l.time_ms),...sectorCells(l.sectors,a.employee_id,Boolean(l.valid),l.practice?'Excluded outlap':!l.eligible?'Beyond scoring limit':l.time_ms==null?'Pending game history':''),l.time_ms==null?'Pending':l.valid?'Valid':'Invalid']);table.append(head,body);const area=element('div');area.className='scroll';area.append(table);block.append(area);$('attempts').append(block)}
-
-   applyColumns();
-  }
+}
+function renderHost(s,active,id,lapFresh,live){
+ const roster=JSON.stringify(s.employees);
+ if(roster!==rosterVersion){
+  rosterVersion=roster;
+  $('employee').replaceChildren(new Option('Select an employee',''));
+  for(const person of s.employees)$('employee').add(new Option(person.name,person.id));
  }
+ const selected=s.selected_employee_id||'';
+ if($('employee').value!==selected)$('employee').value=selected;
+ $('receiver-status').textContent=`${s.receiver.received} datagrams received · ${s.receiver.rejected} rejected${s.receiver.last_error?' · '+s.receiver.last_error:''}`;
+ updateAttemptControls(active,id,lapFresh,live,s.blocked);
+ const completed=s.completed_counts[id]||0;
+ $('completed-attempts').textContent=id?`${completed} completed ${completed===1?'attempt':'attempts'}`:'';
+ calculateBenchmarks(s);
+ const version=JSON.stringify(s.attempts.map(a=>[a.id,a.status,a.reason,a.laps]));
+ if(version===attemptsVersion)return;
+ attemptsVersion=version;
+ const attempts=$('attempts');
+ attempts.replaceChildren();
+ for(const a of [...s.attempts].reverse()){
+  const block=element('div');
+  block.className='attempt';
+  const label=a.attempt_number==null?'Unnumbered':'Attempt '+a.attempt_number;
+  block.append(element('p',`${a.name} · ${label} · ${a.team} · ${a.status}${a.reason?' · '+a.reason:''}`),reportActions(a,s));
+  const table=element('table'),head=element('thead'),body=element('tbody');
+  tableRow(head,['Lap','Time','S1','S2','S3','Status']);
+  for(const l of a.laps){
+   const exclusion=l.practice?'Excluded outlap':!l.eligible?'Beyond scoring limit':l.time_ms==null?'Pending game history':'';
+   const sectors=sectorCells(l.sectors,a.employee_id,Boolean(l.valid),exclusion);
+   tableRow(body,[`${l.ordinal}${l.practice?' · excluded':''}`,fmt(l.time_ms),...sectors,
+    l.time_ms==null?'Pending':l.valid?'Valid':'Invalid']);
+  }
+  table.append(head,body);
+  const area=element('div');
+  area.className='scroll';
+  area.append(table);
+  block.append(area);
+  attempts.append(block);
+ }
+ applyColumns();
 }
 let streamConnected=false;
 const stream=new EventSource('/api/events');
@@ -340,7 +400,10 @@ stream.onerror=()=>{
  streamConnected=false;
  $('connection').textContent='Dashboard disconnected · reconnecting';
  $('connection').dataset.fresh='false';
- updateAttemptControls(null,null,false,null,null);
+ if(hostPage){
+  updateAttemptControls(null,null,false,null,null);
+  return;
+ }
  for(const id of ['speed','gear','rpm','throttle-value','brake-value'])$(id).textContent='—';
  for(const id of ['throttle','brake'])$(id).style.width='0';
  $('arc').setAttribute('stroke-dasharray','0 100');

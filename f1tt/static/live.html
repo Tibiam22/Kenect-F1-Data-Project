@@ -4,12 +4,19 @@
 <title>Kenect Racing · Live</title><link rel="stylesheet" href="/app.css"></head>
 <body data-view="tv">
 <header><div><h1>Kenect Racing</h1></div>
-<nav><a href="/results">Session Results</a><button id="tv">TV view</button>
-<button id="host">Host controls</button><button id="full">Full screen</button></nav></header>
+<nav><a href="/results">Session Results</a><a id="host" href="/host">Host controls</a></nav></header>
 <p id="connection" role="status">Waiting for receiver</p><p id="error" role="alert"></p>
 <main id="live">
-<div class="driver"><div><small>CURRENT DRIVER</small><h2 id="driver-name">Select a driver</h2></div>
-<div><p id="stage">Ready</p><strong id="timer">08:00</strong></div></div>
+<div class="driver"><div class="driver-identity"><div><small>CURRENT DRIVER</small><h2 id="driver-name">Select a driver</h2></div>
+<div class="display-actions">
+<button id="tv" type="button" aria-label="TV view" aria-pressed="true" title="TV view">
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+</button>
+<button id="full" type="button" aria-label="Full screen" aria-pressed="false" title="Full screen">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg>
+</button>
+</div></div>
+<div><p id="stage">Ready</p><strong id="timer" role="timer" aria-label="Attempt time remaining">08:00</strong></div></div>
 <div class="cockpit">
 <div class="left">
 <div id="speed-panel" class="card speed"><small>SPEED · GEAR RPM</small>
@@ -45,26 +52,5 @@
 </div></main>
 <section id="standings" class="card"><div class="heading"><h2>Standings</h2><small>Best valid lap · ties use second-best</small></div>
 <div class="scroll"><table><thead><tr><th>Position</th><th>Employee</th><th>Racing team</th><th>Best lap</th><th>Gap</th><th data-sector="1">Sector 1</th><th data-sector="2">Sector 2</th><th data-sector="3">Sector 3</th></tr></thead><tbody id="ranks"></tbody></table></div></section>
-<section class="card manager"><h2>Host controls</h2>
-<form id="employee-form"><input id="employee-name" aria-label="Employee name" maxlength="100" placeholder="Employee name" required><button id="add-employee">Add employee</button></form>
-<select id="employee" aria-label="Selected employee"></select><button id="delete-employee" type="button" disabled>Delete employee</button><button id="start" disabled>Start attempt</button><button id="end" disabled>End attempt</button>
-<p id="attempt-readiness" role="status">Connecting to the receiver…</p>
-<p>The first three full laps can score. Finish the lap already underway when time expires.</p><p><a href="/results">Review and correct results</a> · <a href="/api/backup">Download SQLite backup</a></p>
-<label>Map reference <select id="reference-mode"><option value="driver">Current driver best</option><option value="event">Event best</option></select></label>
-<label>Results email <input type="email" id="email" aria-label="Results email"></label>
-<label>Car image <input id="art-input" type="file" accept="image/png,image/jpeg,image/webp"></label><button id="art-reset">Reset image</button>
-<details><summary>Sector columns</summary><label><input type="checkbox" data-column="1" checked>Sector 1</label><label><input type="checkbox" data-column="2" checked>Sector 2</label><label><input type="checkbox" data-column="3" checked>Sector 3</label></details>
-<details><summary>UDP receiver</summary><p id="receiver-status"></p></details>
-<h2>Attempts</h2><div id="attempts"></div>
-</section>
-<dialog id="delete-confirmation" aria-labelledby="delete-title" aria-describedby="delete-message">
-<form method="dialog">
-<h2 id="delete-title">Delete employee?</h2>
-<p id="delete-message"></p>
-<button value="cancel" autofocus>Cancel</button>
-<button value="delete">Delete employee</button>
-</form>
-</dialog>
-<div id="employee-notice" role="status"></div>
 <footer><span class="purple">● Event best</span><span class="green">● Personal best</span><span class="yellow">● Slower</span><span class="gray">● Pending, invalid or excluded</span></footer>
 <script src="/live.js"></script></body></html>

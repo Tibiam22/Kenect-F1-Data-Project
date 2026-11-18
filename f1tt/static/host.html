@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kenect Racing · Host controls</title><link rel="stylesheet" href="/app.css"></head>
+<body data-page="host">
+<header><h1>Host controls</h1><nav><a href="/">Live dashboard</a><a href="/results">Session Results</a></nav></header>
+<p id="connection" role="status">Waiting for receiver</p><p id="error" role="alert"></p>
+<main class="card manager"><h2>Attempts and drivers</h2>
+<form id="employee-form"><input id="employee-name" aria-label="Employee name" maxlength="100" placeholder="Employee name" required><button id="add-employee">Add employee</button></form>
+<select id="employee" aria-label="Selected employee"></select><button id="delete-employee" type="button" disabled>Delete employee</button><button id="start" disabled>Start attempt</button><button id="end" disabled>End attempt</button>
+<p id="completed-attempts"></p><div class="host-clock"><p id="stage">Ready</p><strong id="timer" role="timer" aria-label="Attempt time remaining">08:00</strong></div>
+<p id="attempt-readiness" role="status">Connecting to the receiver…</p>
+<p>The first three full laps can score. Finish the lap already underway when time expires.</p><p><a href="/results">Review and correct results</a> · <a href="/api/backup">Download SQLite backup</a></p>
+<label>Map reference <select id="reference-mode"><option value="driver">Current driver best</option><option value="event">Event best</option></select></label>
+<label>Results email <input type="email" id="email" aria-label="Results email"></label>
+<label>Car image <input id="art-input" type="file" accept="image/png,image/jpeg,image/webp"></label><button id="art-reset">Reset image</button>
+<details><summary>Sector columns</summary><label><input type="checkbox" data-column="1" checked>Sector 1</label><label><input type="checkbox" data-column="2" checked>Sector 2</label><label><input type="checkbox" data-column="3" checked>Sector 3</label></details>
+<details><summary>UDP receiver</summary><p id="receiver-status"></p></details>
+<h2>Attempts</h2><div id="attempts"></div>
+</main>
+<dialog id="delete-confirmation" aria-labelledby="delete-title" aria-describedby="delete-message">
+<form method="dialog">
+<h2 id="delete-title">Delete employee?</h2>
+<p id="delete-message"></p>
+<button value="cancel" autofocus>Cancel</button>
+<button value="delete">Delete employee</button>
+</form>
+</dialog>
+<div id="employee-notice" role="status"></div>
+<script src="/live.js"></script></body></html>
