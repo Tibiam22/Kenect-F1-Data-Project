@@ -5,6 +5,9 @@ receiver stores results and the audit log in SQLite. See the
 [rehearsal runbook](docs/REHEARSAL.md) for network setup, verification, backups
 and manual scoring.
 
+For event-day setup, backups, and offline scoring, open the
+[event-day checklist](docs/EVENT-DAY.md).
+
 ## Install on the receiver laptop
 
 From the source checkout in Windows PowerShell, with Python 3.12 installed:
