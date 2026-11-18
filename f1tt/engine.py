@@ -37,6 +37,7 @@ class Engine:
             self.db.execute("ALTER TABLE employees ADD COLUMN admin_practice INTEGER NOT NULL DEFAULT 0")
         additions = {
             "admin_practice": "INTEGER NOT NULL DEFAULT 0",
+            "deleted_at": "REAL",
             "mode": "TEXT NOT NULL DEFAULT 'three_lap'",
             "deadline": "REAL", "current_lap_started_at": "REAL",
             "race_team_id": "INTEGER", "track_id": "INTEGER", "scored_limit": "INTEGER",
@@ -64,7 +65,7 @@ class Engine:
                     (a.scored_limit IS NULL OR l.ordinal<=a.scored_limit+1)) OR
                   (a.mode='three_lap' AND a.status='completed' AND l.ordinal IN (2,3)))
                  THEN 1 ELSE 0 END AS scored
-        FROM attempts a JOIN laps l ON l.attempt_id=a.id;
+        FROM attempts a JOIN laps l ON l.attempt_id=a.id WHERE a.deleted_at IS NULL;
         CREATE VIEW IF NOT EXISTS v_session_metrics AS
         SELECT a.id AS attempt_id,a.employee_id,a.team,a.mode,a.status,
                COUNT(l.lap) AS completed_laps,
@@ -72,7 +73,8 @@ class Engine:
                SUM(CASE WHEN l.ordinal>1 AND l.time_ms IS NOT NULL AND l.valid=0 THEN 1 ELSE 0 END) AS invalid_full_laps,
                SUM(CASE WHEN l.ordinal>1 AND l.time_ms IS NULL THEN 1 ELSE 0 END) AS pending_full_laps,
                MIN(CASE WHEN l.scored=1 THEN l.time_ms END) AS best_scored_ms
-        FROM attempts a LEFT JOIN v_lap_facts l ON l.attempt_id=a.id GROUP BY a.id;
+        FROM attempts a LEFT JOIN v_lap_facts l ON l.attempt_id=a.id
+        WHERE a.deleted_at IS NULL GROUP BY a.id;
         """)
         self.db.execute(
             "UPDATE attempts SET status='aborted',ended=?,reason='receiver restarted' "
@@ -203,6 +205,16 @@ class Engine:
             "UPDATE attempts SET status=?,ended=?,reason=? WHERE id=?",
             (status, self.clock() if now is None else now, reason, attempt["id"])
         )
+
+    def delete_attempt(self, attempt_id, now=None):
+        with self.lock, self.db:
+            updated = self.db.execute(
+                """UPDATE attempts SET deleted_at=? WHERE id=? AND deleted_at IS NULL
+                   AND status IN ('completed','aborted')""",
+                (self.clock() if now is None else now, attempt_id),
+            )
+            if not updated.rowcount:
+                raise ValueError("Choose an ended attempt that has not been deleted")
 
     def end(self, now=None):
         with self.lock:
@@ -517,7 +529,7 @@ class Engine:
             row = self.db.execute(
                 """SELECT l.* FROM laps l JOIN attempts a ON a.id=l.attempt_id
                    WHERE a.id=? AND l.car=? AND l.lap=?
-                   AND a.status IN ('completed','aborted')""",
+                   AND a.deleted_at IS NULL AND a.status IN ('completed','aborted')""",
                 (attempt_id, car, lap)
             ).fetchone()
             if not row:
@@ -563,14 +575,19 @@ class Engine:
             now = self.clock()
             attempts = []
             completed_counts = {}
+            attempt_numbers = {}
             for row in self.db.execute("SELECT * FROM attempts ORDER BY started,id"):
                 attempt = dict(row)
                 if attempt["status"] == "completed":
                     employee_id = attempt["employee_id"]
-                    completed_counts[employee_id] = completed_counts.get(employee_id, 0) + 1
-                    attempt["attempt_number"] = completed_counts[employee_id]
+                    attempt_numbers[employee_id] = attempt_numbers.get(employee_id, 0) + 1
+                    attempt["attempt_number"] = attempt_numbers[employee_id]
+                    if attempt["deleted_at"] is None:
+                        completed_counts[employee_id] = completed_counts.get(employee_id, 0) + 1
                 else:
                     attempt["attempt_number"] = None
+                if attempt["deleted_at"] is not None:
+                    continue
                 attempt["laps"] = [
                     dict(lap) for lap in self.db.execute(
                         "SELECT * FROM laps WHERE attempt_id=? ORDER BY ordinal,car,lap",
@@ -662,7 +679,7 @@ class Engine:
             attempt, lap = laps[0]
             second = laps[1] if len(laps) > 1 else None
             rows.append({
-                **{key: attempt[key] for key in ("id", "employee_id", "name")},
+                **{key: attempt[key] for key in ("id", "employee_id", "name", "track_id", "session")},
                 "team": lap.get("team") or attempt["team"],
                 "best_ms": lap["time_ms"], "best_sectors": lap["sectors"],
                 "best_lap": lap["lap"], "best_car": lap["car"],

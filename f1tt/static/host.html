@@ -38,6 +38,15 @@
 <button>Draft results email</button>
 </form>
 </div>
+<details id="attempt-delete">
+<summary>Delete attempt</summary>
+<form id="attempt-delete-form" class="review-controls">
+<p>This removes the attempt from standings, results, and reports.</p>
+<label>Deletion password <input id="attempt-password" type="password" required></label>
+<button id="confirm-attempt-delete" type="submit">Delete this attempt</button>
+<p id="attempt-delete-error" role="alert"></p>
+</form>
+</details>
 </dialog>
 <dialog id="delete-confirmation" aria-labelledby="delete-title" aria-describedby="delete-message">
 <form method="dialog">

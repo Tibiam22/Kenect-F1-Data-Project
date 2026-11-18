@@ -97,3 +97,25 @@ working copy. For paper, print the **Lap log** sheet or use
    times are tied, share the rank and skip the next position. Gap is each
    driver's best time minus the overall best time. Keep the original log and
    save or share the verified standings.
+
+## Password-protected attempt deletion
+
+To enable deletion, run these lines in the same PowerShell window before the
+receiver startup command. Choose a password for this receiver run.
+
+```powershell
+$deleteSecret = Read-Host "Attempt deletion password" -AsSecureString
+$env:F1TT_DELETE_PASSWORD = [pscredential]::new('receiver', $deleteSecret).GetNetworkCredential().Password
+Remove-Variable deleteSecret
+```
+
+In Host controls, open an ended attempt, expand **Delete attempt**, enter the
+password and click **Delete this attempt**. The attempt disappears from
+standings, benchmarks and reports. The SQLite file retains the original
+record with a deletion timestamp. The password is not stored in SQLite or the
+recording. To clear it after stopping the receiver, run
+`Remove-Item Env:F1TT_DELETE_PASSWORD -ErrorAction SilentlyContinue`.
+
+Sector benchmarks use eligible valid official laps on the same track. When
+track information is unavailable, compare sectors only within that game
+session. Ties for the fastest split are purple and labeled **Event best**.

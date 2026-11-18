@@ -1,7 +1,9 @@
 import asyncio
 import csv
+import hmac
 import io
 import json
+import os
 import socket
 import tempfile
 import threading
@@ -24,6 +26,7 @@ ASSETS = {
 }
 COMMANDS = {
     "employees": ("employee", {"name", "team", "id", "admin_practice"}),
+    "delete-attempt": ("delete_attempt", {"attempt_id"}),
     "delete-employee": ("delete_employee", {"employee_id"}),
     "select": ("select", {"employee_id"}),
     "start": ("start", {"employee_id"}),
@@ -178,6 +181,15 @@ def create_app(service, port, read_only=False, stopping=None):
                     payload = json.loads(body)
                     if not isinstance(payload, dict):
                         raise ValueError("Expected a JSON object")
+                    if endpoint == "delete-attempt":
+                        expected = os.environ.get("F1TT_DELETE_PASSWORD")
+                        if not expected:
+                            return error(503, "Set F1TT_DELETE_PASSWORD before starting the receiver")
+                        supplied = payload.get("password")
+                        if not isinstance(supplied, str) or not hmac.compare_digest(
+                            supplied.encode("utf-8"), expected.encode("utf-8")
+                        ):
+                            return error(403, "Incorrect attempt deletion password")
                     action, fields = COMMANDS[endpoint]
                     result = await run_in_threadpool(
                         service.command, action, {k: v for k, v in payload.items() if k in fields}

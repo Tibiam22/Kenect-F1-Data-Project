@@ -80,7 +80,7 @@ class Service:
                 payload = {"now": self.engine.clock(), **payload}
                 self.engine.end(payload["now"])
                 result = None
-            elif command in ("correct", "review"):
+            elif command in ("correct", "review", "delete_attempt"):
                 payload = {"now": self.engine.clock(), **payload}
                 getattr(self.engine, command)(**payload)
                 result = None

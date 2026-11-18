@@ -5,7 +5,7 @@ const artKey='kenect-recovered-art',referenceKey='kenect-reference-mode';
 const ns='http://www.w3.org/2000/svg';
 let state=null, gaugeState=null, selectedSplits=[], reference=null, leaders=[];
 let standingsVersion='',attemptsVersion='',rosterVersion='';
-let benchmarks={event:[Infinity,Infinity,Infinity],personal:new Map()};
+let benchmarks=new Map();
 const columnKey='kenect-recovered-columns';
 let columns={1:true,2:true,3:true};
 try{Object.assign(columns,JSON.parse(localStorage.getItem(columnKey)||'{}'))}catch{}
@@ -123,27 +123,40 @@ window.addEventListener('storage',event=>{
 });
 function applyColumns(){document.querySelectorAll('[data-sector]').forEach(e=>e.hidden=!columns[e.dataset.sector])}
 function employeeId(active){return active?.employee_id||state.selected_employee_id}
-function calculateBenchmarks(s){
- benchmarks={event:[Infinity,Infinity,Infinity],personal:new Map()};
- for(const a of s.attempts){if(a.status!=='completed')continue;const personal=benchmarks.personal.get(a.employee_id)||[Infinity,Infinity,Infinity];
- for(const l of a.laps){if(!l.scored||!l.sectors)continue;l.sectors.forEach((v,i)=>{
-  if(!(v>0))return;
-  if(!a.admin_practice)benchmarks.event[i]=Math.min(benchmarks.event[i],v);
-  personal[i]=Math.min(personal[i],v);
- })}
- benchmarks.personal.set(a.employee_id,personal)}
+function trackKey(trackId,session){
+ return trackId==null?'session:'+session:'track:'+trackId;
 }
-function comparison(time,index,id,valid=true,excluded=false){
+function calculateBenchmarks(s){
+ benchmarks=new Map();
+ for(const attempt of s.attempts){
+  const key=trackKey(attempt.track_id,attempt.session);
+  if(!benchmarks.has(key))benchmarks.set(key,{event:[Infinity,Infinity,Infinity],personal:new Map()});
+  const {event,personal}=benchmarks.get(key);
+  if(!personal.has(attempt.employee_id))personal.set(attempt.employee_id,[Infinity,Infinity,Infinity]);
+  const driver=personal.get(attempt.employee_id);
+  for(const lap of attempt.laps){
+   if(!lap.scored||!lap.sectors)continue;
+   lap.sectors.forEach((time,index)=>{
+    if(!(time>0))return;
+    if(!attempt.admin_practice)event[index]=Math.min(event[index],time);
+    driver[index]=Math.min(driver[index],time);
+   });
+  }
+ }
+}
+function comparison(time,index,id,valid=true,excluded=false,key){
  if(excluded)return{colour:'gray',label:excluded};
  if(!valid)return{colour:'gray',label:'Invalid lap'};
  if(!(time>0))return{colour:'gray',label:'Awaiting sector'};
  if(!id)return{colour:'gray',label:'Select a driver'};
+ const track=benchmarks.get(key);
+ const eventBest=track?.event[index]??Infinity;
  const admin=state.employees.find(person=>person.id===id)?.admin_practice||
   state.attempts.some(attempt=>attempt.employee_id===id&&attempt.admin_practice);
- if(admin&&Number.isFinite(benchmarks.event[index])&&time<=benchmarks.event[index])
-  return{colour:'green',label:time<benchmarks.event[index]?'Faster than event best (practice)':'Matched event best (practice)'};
- if(!admin&&time<=benchmarks.event[index])return{colour:'purple',label:'Event best'};
- if(time<=(benchmarks.personal.get(id)?.[index]??Infinity))return{colour:'green',label:'Personal best'};
+ if(admin&&Number.isFinite(eventBest)&&time<=eventBest)
+  return{colour:'green',label:time<eventBest?'Faster than event best (practice)':'Matched event best (practice)'};
+ if(!admin&&time<=eventBest)return{colour:'purple',label:'Event best'};
+ if(time<=(track?.personal.get(id)?.[index]??Infinity))return{colour:'green',label:'Personal best'};
  return{colour:'yellow',label:'Slower than personal best'};
 }
 function updateDrs(open){
@@ -197,7 +210,7 @@ function sectorValues(s,active,id){
   }
   if(!fresh(live,2))excluded='Lap data stale';
   selectedSplits.push({value,valid,excluded,number});
-  const result=comparison(value,i,id,valid,excluded);
+  const result=comparison(value,i,id,valid,excluded,trackKey(live.track.id,s.session?.[0]));
   $('s'+(i+1)).textContent=fmt(value);
   $('s'+(i+1)+'-card').className='card sector '+result.colour;
   $('s'+(i+1)+'-note').textContent=(number?'Lap '+number+' · ':'')+result.label;
@@ -300,7 +313,10 @@ reducedMotion.addEventListener('change',()=>{
  scheduleRotation();
 });
 function tableRow(parent,values){const tr=element('tr');for(const value of values){const td=element('td',value?.text??value);if(value&&typeof value==='object'){td.dataset.sector=value.sector;td.className=value.colour||'';td.append(element('small',value.label))}tr.append(td)}parent.append(tr);return tr}
-function sectorCells(values,id,valid=true,practice=false){return[0,1,2].map(i=>({text:fmt(values?.[i]),sector:i+1,...comparison(values?.[i],i,id,valid,practice)}))}
+function sectorCells(values,attempt,valid=true,excluded=false){
+ const key=trackKey(attempt.track_id,attempt.session);
+ return [0,1,2].map(i=>({text:fmt(values?.[i]),sector:i+1,...comparison(values?.[i],i,attempt.employee_id,valid,excluded,key)}));
+}
 const attemptDialog=$('attempt-dialog');
 let openedAttemptId=null, attemptDetailVersion='';
 function attemptLabel(attempt){
@@ -332,10 +348,34 @@ if(hostPage){
   const attempt=state?.attempts.find(attempt=>attempt.id===openedAttemptId);
   if(attempt)location.href=attemptEmail(attempt,$('email').value.trim());
  };
+ $('attempt-delete-form').onsubmit=async event=>{
+  event.preventDefault();
+  const attemptId=openedAttemptId;
+  if(!attemptId)return;
+  const input=$('attempt-password'),button=$('confirm-attempt-delete'),feedback=$('attempt-delete-error');
+  button.disabled=true;
+  feedback.textContent='';
+  try{
+   const response=await fetch('/api/delete-attempt',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({attempt_id:attemptId,password:input.value})});
+   if(!response.ok)throw Error((await response.json()).error);
+   if(openedAttemptId===attemptId&&attemptDialog.open)attemptDialog.close();
+   showEmployeeNotice('Attempt deleted.');
+  }catch(error){
+   if(openedAttemptId===attemptId)feedback.textContent=error.message;
+  }finally{
+   input.value='';
+   button.disabled=false;
+  }
+ };
  attemptDialog.onclose=()=>{
   const row=[...$('attempts').querySelectorAll('button')]
    .find(button=>button.dataset.attemptId===openedAttemptId);
   (row||$('attempt-filter')).focus({preventScroll:true});
+  $('attempt-password').value='';
+  $('attempt-delete-error').textContent='';
+  $('attempt-delete').open=false;
   openedAttemptId=null;
   attemptDetailVersion='';
  };
@@ -368,10 +408,11 @@ function renderAttemptList(attempts){
 }
 function renderAttemptDetails(attempt){
  const eventBest=attempt.admin_practice?state.standings[0]?.best_ms:null;
- const version=JSON.stringify([attempt.id,attempt.status,attempt.reason,attempt.best_ms,attempt.laps,eventBest]);
+ const version=JSON.stringify([attempt.id,attempt.status,attempt.reason,attempt.best_ms,attempt.laps,eventBest,attemptsVersion]);
  if(version===attemptDetailVersion)return;
  attemptDetailVersion=version;
  $('attempt-title').textContent=`${attempt.name} · ${attemptLabel(attempt)}`;
+ $('attempt-delete').hidden=attempt.provisional;
  const details=$('attempt-detail');
  details.replaceChildren(element('p',`${attempt.team} · ${attemptStatus(attempt)}${attempt.admin_practice?' · Admin practice':''}${attempt.reason?' · '+attempt.reason:''}`),
   element('p',(attempt.admin_practice?'Personal best for this attempt: ':'Best scored lap: ')+fmt(attempt.best_ms)));
@@ -392,7 +433,7 @@ function renderAttemptDetails(attempt){
  for(const lap of attempt.laps){
   const exclusion=lap.practice?'Excluded outlap':!lap.eligible?'Beyond scoring limit':
    lap.time_ms==null?'Pending game history':'';
-  const sectors=sectorCells(lap.sectors,attempt.employee_id,Boolean(lap.valid),exclusion);
+  const sectors=sectorCells(lap.sectors,attempt,Boolean(lap.valid),exclusion);
   tableRow(body,[lap.ordinal,fmt(lap.time_ms),...sectors,exclusion||(lap.valid?'Valid':'Invalid')]);
  }
  table.append(head,body);
@@ -447,11 +488,11 @@ function render(s){
   }
   if(cell.lastElementChild.textContent!==value)cell.lastElementChild.textContent=value;
  }
- const rowsVersion=JSON.stringify([id,s.standings,benchmarks.event,[...benchmarks.personal]]);
+ const rowsVersion=JSON.stringify([id,s.standings,[...benchmarks].map(([key,value])=>[key,value.event,[...value.personal]])]);
  if(rowsVersion!==standingsVersion){
   standingsVersion=rowsVersion;
  const scroll=$('ranks').closest('.scroll'),scrollTop=scroll.scrollTop,scrollLeft=scroll.scrollLeft;$('ranks').replaceChildren();
- s.standings.forEach(r=>{const tr=tableRow($('ranks'),[r.position,r.name+(r.provisional?' (live)':''),r.team,fmt(r.best_ms),r.gap_ms?'+'+(r.gap_ms/1000).toFixed(3)+' s':'0.000 s',...sectorCells(r.best_sectors,r.employee_id)]);if(r.employee_id===id)tr.className='current'});
+ s.standings.forEach(r=>{const tr=tableRow($('ranks'),[r.position,r.name+(r.provisional?' (live)':''),r.team,fmt(r.best_ms),r.gap_ms?'+'+(r.gap_ms/1000).toFixed(3)+' s':'0.000 s',...sectorCells(r.best_sectors,r)]);if(r.employee_id===id)tr.className='current'});
  applyColumns();scroll.scrollTop=scrollTop;scroll.scrollLeft=scrollLeft;
  }
 }

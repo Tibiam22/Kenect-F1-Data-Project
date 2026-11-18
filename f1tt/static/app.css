@@ -123,3 +123,7 @@ body[data-view="tv"] .manager { display: none; }
 #attempt-dialog h2 { margin: 0; }
 .attempt-actions, #attempt-email { display: flex; align-items: end; gap: 8px 16px; flex-wrap: wrap; margin-top: 12px; }
 #attempt-email label { display: grid; gap: 4px; }
+
+#attempt-delete { margin-top: 16px; }
+#attempt-delete summary { cursor: pointer; color: #ff91a7; }
+#attempt-delete-error:empty { display: none; }
