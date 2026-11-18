@@ -110,6 +110,16 @@ class Engine:
                 self.selected_employee_id = eid
             return eid
 
+    def delete_employee(self, employee_id):
+        with self.lock, self.db:
+            if self.active():
+                raise ValueError("End the active attempt before deleting an employee")
+            deleted = self.db.execute("DELETE FROM employees WHERE id=?", (employee_id,))
+            if not deleted.rowcount:
+                raise ValueError("Unknown employee")
+            if self.selected_employee_id == employee_id:
+                self.selected_employee_id = None
+
     def select(self, employee_id):
         with self.lock:
             if self.active():

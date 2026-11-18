@@ -24,6 +24,7 @@ ASSETS = {
 }
 COMMANDS = {
     "employees": ("employee", {"name", "team", "id"}),
+    "delete-employee": ("delete_employee", {"employee_id"}),
     "select": ("select", {"employee_id"}),
     "start": ("start", {"employee_id"}),
     "end": ("end", set()),

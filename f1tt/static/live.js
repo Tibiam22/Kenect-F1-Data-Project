@@ -16,8 +16,61 @@ $('host').onclick=()=>{setView('host');if(state)render(state)};
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('error').textContent='Use your browser full-screen control.'}};
 try{setView(sessionStorage.getItem('kenect-view')==='host'?'host':'tv')}catch{}
 if(document.body.dataset.readOnly==='true')setView('tv');
-async function post(path,body){try{const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.error);$('error').textContent=''}catch(e){$('error').textContent=e.message}}
-$('employee-form').onsubmit=e=>{e.preventDefault();post('employees',{name:$('employee-name').value})};
+async function post(path,body){
+ try{
+  const response=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.error);
+  $('error').textContent='';
+  return true;
+ }catch(error){
+  $('error').textContent=error.message;
+  return false;
+ }
+}
+let noticeTimer;
+function showEmployeeNotice(message){
+ clearTimeout(noticeTimer);
+ const notice=$('employee-notice');
+ notice.textContent=message;
+ noticeTimer=setTimeout(()=>{notice.textContent=''},4000);
+}
+$('employee-form').onsubmit=async event=>{
+ event.preventDefault();
+ const input=$('employee-name'),name=input.value.trim();
+ $('add-employee').disabled=true;
+ try{
+  if(await post('employees',{name})){
+   if(input.value.trim()===name)input.value='';
+   showEmployeeNotice('Added '+name+'.');
+  }
+ }finally{$('add-employee').disabled=false}
+};
+const deleteDialog=$('delete-confirmation');
+let pendingDeletion=null, deleting=false;
+$('delete-employee').onclick=()=>{
+ const employee=state?.employees.find(person=>person.id===$('employee').value);
+ if(!employee)return;
+ pendingDeletion=employee;
+ $('delete-message').textContent='Remove '+employee.name+' from the driver list? Recorded results will stay.';
+ deleteDialog.returnValue='cancel';
+ deleteDialog.showModal();
+};
+deleteDialog.onclose=async()=>{
+ const employee=pendingDeletion;
+ pendingDeletion=null;
+ if(deleteDialog.returnValue!=='delete'||!employee)return;
+ deleting=true;
+ $('delete-employee').disabled=true;
+ try{
+  if(await post('delete-employee',{employee_id:employee.id})){
+   showEmployeeNotice('Deleted '+employee.name+' from the driver list.');
+  }
+ }finally{
+  deleting=false;
+  $('delete-employee').disabled=!streamConnected||$('employee').disabled||!$('employee').value;
+ }
+};
 $('employee').onchange=()=>{if($('employee').value)post('select',{employee_id:$('employee').value})};
 $('start').onclick=()=>post('start',{employee_id:$('employee').value});
 $('end').onclick=()=>post('end',{});
@@ -66,6 +119,7 @@ function updateAttemptControls(active, id, lapFresh, live, blocked){
  $('start').disabled=Boolean(reason);
  $('end').disabled=!streamConnected||!active;
  $('employee').disabled=!streamConnected||!!active;
+ $('delete-employee').disabled=deleting||$('employee').disabled||!id;
  const message=reason||'Ready to start.';
  if($('attempt-readiness').textContent!==message)$('attempt-readiness').textContent=message;
 }

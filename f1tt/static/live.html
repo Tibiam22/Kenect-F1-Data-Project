@@ -46,8 +46,8 @@
 <section id="standings" class="card"><div class="heading"><h2>Standings</h2><small>Best valid lap · ties use second-best</small></div>
 <div class="scroll"><table><thead><tr><th>Position</th><th>Employee</th><th>Racing team</th><th>Best lap</th><th>Gap</th><th data-sector="1">Sector 1</th><th data-sector="2">Sector 2</th><th data-sector="3">Sector 3</th></tr></thead><tbody id="ranks"></tbody></table></div></section>
 <section class="card manager"><h2>Host controls</h2>
-<form id="employee-form"><input id="employee-name" aria-label="Employee name" maxlength="100" placeholder="Employee name" required><button>Add employee</button></form>
-<select id="employee" aria-label="Selected employee"></select><button id="start" disabled>Start attempt</button><button id="end" disabled>End attempt</button>
+<form id="employee-form"><input id="employee-name" aria-label="Employee name" maxlength="100" placeholder="Employee name" required><button id="add-employee">Add employee</button></form>
+<select id="employee" aria-label="Selected employee"></select><button id="delete-employee" type="button" disabled>Delete employee</button><button id="start" disabled>Start attempt</button><button id="end" disabled>End attempt</button>
 <p id="attempt-readiness" role="status">Connecting to the receiver…</p>
 <p>The first three full laps can score. Finish the lap already underway when time expires.</p><p><a href="/results">Review and correct results</a> · <a href="/api/backup">Download SQLite backup</a></p>
 <label>Map reference <select id="reference-mode"><option value="driver">Current driver best</option><option value="event">Event best</option></select></label>
@@ -57,5 +57,14 @@
 <details><summary>UDP receiver</summary><p id="receiver-status"></p></details>
 <h2>Attempts</h2><div id="attempts"></div>
 </section>
+<dialog id="delete-confirmation" aria-labelledby="delete-title" aria-describedby="delete-message">
+<form method="dialog">
+<h2 id="delete-title">Delete employee?</h2>
+<p id="delete-message"></p>
+<button value="cancel" autofocus>Cancel</button>
+<button value="delete">Delete employee</button>
+</form>
+</dialog>
+<div id="employee-notice" role="status"></div>
 <footer><span class="purple">● Event best</span><span class="green">● Personal best</span><span class="yellow">● Slower</span><span class="gray">● Pending, invalid or excluded</span></footer>
 <script src="/live.js"></script></body></html>

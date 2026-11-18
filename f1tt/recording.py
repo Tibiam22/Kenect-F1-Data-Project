@@ -62,6 +62,9 @@ class Service:
                     payload["name"], payload.get("team", ""), payload.get("id")
                 )
                 payload["id"] = result
+            elif command == "delete_employee":
+                result = payload["employee_id"]
+                self.engine.delete_employee(result)
             elif command == "select":
                 self.engine.select(payload["employee_id"])
                 result = payload["employee_id"]

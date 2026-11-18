@@ -40,3 +40,26 @@ body[data-view="tv"] .manager { display: none; }
   from { opacity: 0; transform: translateY(5px) scale(.8); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+
+#delete-confirmation {
+  max-width: min(28rem, 90vw);
+  padding: 1.25rem;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#delete-confirmation::backdrop { background: rgba(0,0,0,.65); }
+#employee-notice:not(:empty) {
+  position: fixed;
+  z-index: 21;
+  right: 1rem;
+  top: 1rem;
+  max-width: min(24rem, calc(100vw - 2rem));
+  padding: .75rem 1rem;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--green);
+  border-radius: 8px;
+}

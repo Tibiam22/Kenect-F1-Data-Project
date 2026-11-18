@@ -89,7 +89,14 @@ def results_dataset(state):
             **attempt, "analysis": analyze(attempt, reference),
             "reference": reference,
         })
-    return {"employees": state["employees"], "sessions": sessions}
+    employees = {person["id"]: person for person in state["employees"]}
+    for attempt in sessions:
+        employee_id = attempt["employee_id"]
+        employees.setdefault(employee_id, {
+            "id": employee_id, "name": attempt["name"], "team": attempt["team"],
+        })
+    return {"employees": sorted(employees.values(), key=lambda person: person["name"].casefold()),
+            "sessions": sessions}
 
 
 def report(state, attempt_id):
