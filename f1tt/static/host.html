@@ -10,6 +10,7 @@
 <select id="employee" aria-label="Selected employee"></select><button id="delete-employee" type="button" disabled>Delete employee</button><button id="start" disabled>Start attempt</button><button id="end" disabled>End attempt</button>
 <p id="completed-attempts"></p><div class="host-clock"><p id="stage">Ready</p><strong id="timer" role="timer" aria-label="Attempt time remaining">08:00</strong></div>
 <p id="attempt-readiness" role="status">Connecting to the receiver…</p>
+<p id="driver-handoff" role="status" hidden></p>
 <p>The first three full laps can score. Finish the lap already underway when time expires.</p><p><a href="/results">Review and correct results</a> · <a href="/api/backup">Download SQLite backup</a></p>
 <label>Map reference <select id="reference-mode"><option value="driver">Current driver best</option><option value="event">Event best</option></select></label>
 <label>Car image <input id="art-input" type="file" accept="image/png,image/jpeg,image/webp"></label><button id="art-reset">Reset image</button>

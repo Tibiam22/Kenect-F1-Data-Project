@@ -84,3 +84,15 @@ time after any recorded second time at the same best. With both values equal,
 share position and skip the next rank. The gap is each best time minus the
 overall best, in milliseconds. Save the verified standings and retain the
 original lap sheet and correction notes.
+
+
+## Switching drivers
+
+1. Finish or end the outgoing attempt. If any scoring lap is pending, wait
+   for F1 25 to send its timing history before leaving the session.
+2. Restart Time Trial in F1 25 and select the next employee in Host controls.
+   Keep the receiver running. It recognizes a fresh game session by its
+   telemetry session ID and retains earlier results.
+3. Once the new session has fresh lap and car data, click **Start attempt**.
+   If **Restart Session** leaves the old session ID or the dashboard reports a
+   lap counter reset, exit to the game's menu and enter Time Trial again.

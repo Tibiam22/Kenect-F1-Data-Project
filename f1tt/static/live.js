@@ -455,6 +455,28 @@ function render(s){
  applyColumns();scroll.scrollTop=scrollTop;scroll.scrollLeft=scrollLeft;
  }
 }
+function updateDriverHandoff(s,active,lapFresh,live){
+ const message=$('driver-handoff');
+ const previous=s.attempts.at(-1);
+ let text='';
+ if(!active&&previous){
+  const pending=previous.status==='completed'&&previous.laps.some(lap=>lap.eligible&&lap.time_ms==null);
+  const sameSession=s.session?.[0]===previous.session;
+  if(pending){
+   text=sameSession
+    ? `Waiting for ${previous.name}’s final lap data. Check Attempts before restarting Time Trial.`
+    : `${previous.name} still has pending lap data. Check their attempt before finalizing results.`;
+  }else if(sameSession){
+   text=`Restart Time Trial in F1 25 before starting the next driver. ${previous.name}’s attempt is saved.`;
+  }else if(s.session){
+   text=lapFresh&&live.car.team&&fresh(live,4)&&!s.blocked
+    ? 'New Time Trial session detected. Start when the next driver is ready.'
+    : 'New Time Trial session detected. Waiting for fresh lap and car data.';
+  }
+ }
+ if(message.textContent!==text)message.textContent=text;
+ message.hidden=!text;
+}
 function renderHost(s,active,id,lapFresh,live){
  const roster=JSON.stringify(s.employees);
  if(roster!==rosterVersion){
@@ -466,6 +488,7 @@ function renderHost(s,active,id,lapFresh,live){
  if($('employee').value!==selected)$('employee').value=selected;
  $('receiver-status').textContent=`${s.receiver.received} datagrams received · ${s.receiver.rejected} rejected${s.receiver.last_error?' · '+s.receiver.last_error:''}`;
  updateAttemptControls(active,id,lapFresh,live,s.blocked);
+ updateDriverHandoff(s,active,lapFresh,live);
  const completed=s.completed_counts[id]||0;
  $('completed-attempts').textContent=id?`${completed} completed ${completed===1?'attempt':'attempts'}`:'';
  const version=JSON.stringify(s.attempts.map(attempt=>[
@@ -498,6 +521,7 @@ stream.onerror=()=>{
  $('connection').dataset.fresh='false';
  if(hostPage){
   updateAttemptControls(null,null,false,null,null);
+  $('driver-handoff').hidden=true;
   return;
  }
  for(const id of ['speed','gear','rpm','throttle-value','brake-value'])$(id).textContent='—';
