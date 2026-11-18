@@ -18,7 +18,10 @@
 <path id="arc" d="M30 135 A92 92 0 1 1 190 135" pathLength="100" stroke-dasharray="0 100"/>
 <text id="speed" x="110" y="105" text-anchor="middle">—</text>
 <text class="unit" x="110" y="130" text-anchor="middle">KM/H</text></svg>
-<strong id="drs">DRS unavailable</strong></div>
+<strong id="drs" role="status">
+<span id="drs-status">DRS unavailable</span>
+<span id="drs-active-label" hidden><span class="drs-letter">D</span><span class="drs-letter">R</span><span class="drs-letter">S</span> active</span>
+</strong></div>
 <div class="two"><div class="card"><small>GEAR</small><strong id="gear">—</strong></div>
 <div class="card"><small>ENGINE RPM</small><strong id="rpm">—</strong></div></div>
 <div class="card pedal"><span>Throttle <b id="throttle-value">—</b></span><div class="bar"><i id="throttle"></i></div></div>
@@ -44,7 +47,8 @@
 <div class="scroll"><table><thead><tr><th>Position</th><th>Employee</th><th>Racing team</th><th>Best lap</th><th>Gap</th><th data-sector="1">Sector 1</th><th data-sector="2">Sector 2</th><th data-sector="3">Sector 3</th></tr></thead><tbody id="ranks"></tbody></table></div></section>
 <section class="card manager"><h2>Host controls</h2>
 <form id="employee-form"><input id="employee-name" aria-label="Employee name" maxlength="100" placeholder="Employee name" required><button>Add employee</button></form>
-<select id="employee" aria-label="Selected employee"></select><button id="start">Start attempt</button><button id="end">End attempt</button>
+<select id="employee" aria-label="Selected employee"></select><button id="start" disabled>Start attempt</button><button id="end" disabled>End attempt</button>
+<p id="attempt-readiness" role="status">Connecting to the receiver…</p>
 <p>The first three full laps can score. Finish the lap already underway when time expires.</p><p><a href="/results">Review and correct results</a> · <a href="/api/backup">Download SQLite backup</a></p>
 <label>Map reference <select id="reference-mode"><option value="driver">Current driver best</option><option value="event">Event best</option></select></label>
 <label>Results email <input type="email" id="email" aria-label="Results email"></label>

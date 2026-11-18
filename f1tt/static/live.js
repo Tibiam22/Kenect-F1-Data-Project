@@ -49,6 +49,26 @@ function comparison(time,index,id,valid=true,excluded=false){
  if(time<=(benchmarks.personal.get(id)?.[index]??Infinity))return{colour:'green',label:'Personal best'};
  return{colour:'yellow',label:'Slower than personal best'};
 }
+function updateDrs(open){
+ const active=open===true;
+ const status=open==null?'DRS unavailable':'DRS inactive';
+ $('speed-panel').classList.toggle('drs-active',active);
+ $('drs-active-label').hidden=!active;
+ $('drs-status').hidden=active;
+ if($('drs-status').textContent!==status)$('drs-status').textContent=status;
+}
+function updateAttemptControls(active, id, lapFresh, live, blocked){
+ const reason=!streamConnected?'Connect to the receiver to start an attempt.':
+  active?'Attempt in progress. Use End attempt to stop early.':
+  !id?'Add or select an employee.':
+  blocked||(!lapFresh?'Waiting for fresh lap data from F1 25. Enter Time Trial to begin.':
+  !live.car.team||!fresh(live,4)?'Waiting for car and team data from F1 25.':'');
+ $('start').disabled=Boolean(reason);
+ $('end').disabled=!streamConnected||!active;
+ $('employee').disabled=!streamConnected||!!active;
+ const message=reason||'Ready to start.';
+ if($('attempt-readiness').textContent!==message)$('attempt-readiness').textContent=message;
+}
 function rpmFill(telemetry,live,session){
  if(!fresh(live,6)||!(telemetry.gear>0)){gaugeState=null;return{fill:0,shift:true}}
  const key=JSON.stringify(session),rpm=telemetry.engine_rpm;
@@ -169,12 +189,11 @@ function render(s){
  if($('connection').textContent!==connection)$('connection').textContent=connection;
  $('connection').dataset.fresh=String(streamConnected&&lapFresh&&telemetryFresh);
  $('receiver-status').textContent=`${s.receiver.received} datagrams received · ${s.receiver.rejected} rejected${s.receiver.last_error?' · '+s.receiver.last_error:''}`;
- $('start').disabled=!streamConnected||!!active||!id||!lapFresh||!live.car.team||!fresh(live,4)||!!s.blocked;
- $('end').disabled=!streamConnected||!active;$('employee').disabled=!streamConnected||!!active;
+ updateAttemptControls(active,id,lapFresh,live,s.blocked);
  const hasSpeed=Number.isFinite(t.speed);$('speed').textContent=hasSpeed?t.speed:'—';$('gear').textContent=t.gear==null?'—':t.gear===-1?'R':t.gear===0?'N':t.gear;$('rpm').textContent=t.engine_rpm==null?'—':t.engine_rpm.toLocaleString();
  const fill=rpmFill(t,live,s.session);$('arc').style.transition=fill.shift?'none':'';$('arc').setAttribute('stroke-dasharray',`${fill.fill} 100`);
  $('gauge').setAttribute('aria-label',`Speed ${t.speed??'unavailable'} kilometres per hour, gear-relative RPM bar ${fill.fill.toFixed(0)} percent`);
- const drs=fresh(live,6)&&live.status.drs_open===true;$('speed-panel').classList.toggle('drs-active',drs);$('drs').textContent=!fresh(live,6)||live.status.drs_open==null?'DRS unavailable':drs?'DRS active':'DRS inactive';
+ updateDrs(telemetryFresh?live.status.drs_open:null);
  for(const pedal of ['throttle','brake']){const v=Number.isFinite(t[pedal])?Math.round(Math.max(0,Math.min(1,t[pedal]))*100):null;$(pedal).style.width=(v||0)+'%';$(pedal+'-value').textContent=v==null?'—':v+'%'}
  $('lap').textContent=lap.number||'—';$('lap-time').textContent=fmt(lap.time_ms);$('validity').textContent=!fresh(live,2)?'Lap data stale':lap.invalid?'Current lap invalid':'Current lap valid';
  const rank=s.standings.findIndex(r=>r.employee_id===id);$('position').textContent=rank<0?'Unranked':'P'+s.standings[rank].position;$('position-name').textContent=person?person.name+(s.standings[rank]?.provisional?' · provisional':''):'Select a driver';
@@ -211,10 +230,9 @@ stream.onerror=()=>{
  streamConnected=false;
  $('connection').textContent='Dashboard disconnected · reconnecting';
  $('connection').dataset.fresh='false';
- $('start').disabled=true;$('end').disabled=true;
+ updateAttemptControls(null,null,false,null,null);
  for(const id of ['speed','gear','rpm','throttle-value','brake-value'])$(id).textContent='—';
  for(const id of ['throttle','brake'])$(id).style.width='0';
  $('arc').setAttribute('stroke-dasharray','0 100');
- $('speed-panel').classList.remove('drs-active');
- $('drs').textContent='DRS unavailable';
+ updateDrs(null);
 };
