@@ -12,12 +12,32 @@
 <p id="attempt-readiness" role="status">Connecting to the receiver…</p>
 <p>The first three full laps can score. Finish the lap already underway when time expires.</p><p><a href="/results">Review and correct results</a> · <a href="/api/backup">Download SQLite backup</a></p>
 <label>Map reference <select id="reference-mode"><option value="driver">Current driver best</option><option value="event">Event best</option></select></label>
-<label>Results email <input type="email" id="email" aria-label="Results email"></label>
 <label>Car image <input id="art-input" type="file" accept="image/png,image/jpeg,image/webp"></label><button id="art-reset">Reset image</button>
 <details><summary>Sector columns</summary><label><input type="checkbox" data-column="1" checked>Sector 1</label><label><input type="checkbox" data-column="2" checked>Sector 2</label><label><input type="checkbox" data-column="3" checked>Sector 3</label></details>
 <details><summary>UDP receiver</summary><p id="receiver-status"></p></details>
-<h2>Attempts</h2><div id="attempts"></div>
+<section aria-labelledby="attempts-heading">
+<div class="attempts-heading">
+<h2 id="attempts-heading">Attempts</h2>
+<label>Filter by driver <input type="search" id="attempt-filter" placeholder="Driver name"></label>
+</div>
+<ul id="attempts" class="attempt-list"></ul>
+<p id="attempt-empty" role="status">Waiting for attempts…</p>
+</section>
 </main>
+<dialog id="attempt-dialog" aria-labelledby="attempt-title">
+<div class="heading">
+<h2 id="attempt-title">Attempt details</h2>
+<form method="dialog"><button autofocus>Close</button></form>
+</div>
+<div id="attempt-detail"></div>
+<div class="attempt-actions">
+<a id="attempt-report">Download report</a>
+<form id="attempt-email">
+<label>Recipient email <input type="email" id="email" required></label>
+<button>Draft results email</button>
+</form>
+</div>
+</dialog>
 <dialog id="delete-confirmation" aria-labelledby="delete-title" aria-describedby="delete-message">
 <form method="dialog">
 <h2 id="delete-title">Delete employee?</h2>

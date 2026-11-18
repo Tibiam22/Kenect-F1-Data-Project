@@ -91,3 +91,35 @@ body[data-view="tv"] .manager { display: none; }
 #review-dialog::backdrop { background: rgba(0,0,0,.65); }
 #review-dialog h2 { margin: 0; }
 #review-feedback:empty { display: none; }
+
+.attempts-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.attempts-heading h2 { margin: 0; }
+.attempt-list { list-style: none; display: grid; gap: 6px; padding: 0; margin: 0; }
+.attempt-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: clamp(8px, 3vw, 32px);
+  text-align: left;
+  padding: 10px 12px;
+  color: var(--text);
+  background: var(--bg);
+}
+.attempt-row:hover { border-color: var(--muted); }
+.attempt-row strong { overflow-wrap: anywhere; }
+.attempt-row small { margin-top: 3px; }
+.attempt-row > :last-child { font-variant-numeric: tabular-nums; text-align: right; }
+#attempt-dialog {
+  width: min(48rem, calc(100vw - 2rem));
+  max-height: 85dvh;
+  padding: 1.25rem;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#attempt-dialog::backdrop { background: rgba(0,0,0,.65); }
+#attempt-dialog h2 { margin: 0; }
+.attempt-actions, #attempt-email { display: flex; align-items: end; gap: 8px 16px; flex-wrap: wrap; margin-top: 12px; }
+#attempt-email label { display: grid; gap: 4px; }
