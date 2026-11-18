@@ -3,5 +3,9 @@ body{max-width:1280px}section{margin:18px 0;padding:22px}.toolbar{display:flex;g
 </style></head><body>
 <header><h1>Session Results</h1><a href="/">Live dashboard</a></header>
 <p id="host-exports" hidden><button id="export" type="button">Export reviewed standings</button> <a href="/api/backup">Download SQLite backup</a></p><p id="review-message" role="status"></p>
-<div class="toolbar"><label>Driver <select id="driver-filter" aria-label="Driver"></select></label><label>Attempt <select id="attempt-filter" aria-label="Attempt"></select></label><a id="report" hidden>Download report</a></div>
-<p id="status" role="status">Loading…</p><main id="results"></main><script src="/results.js"></script></body></html>
+<div class="toolbar"><label>Driver <select id="driver-filter" aria-label="Driver"></select></label><label>Attempt <select id="attempt-filter" aria-label="Attempt"></select></label><a id="report" hidden>Download report</a><button id="open-review" type="button" hidden>Review attempt</button></div>
+<p id="status" role="status">Loading…</p><main id="results"></main><dialog id="review-dialog" aria-labelledby="review-title">
+<div class="heading"><h2 id="review-title">Review attempt</h2><form method="dialog"><button autofocus>Close</button></form></div>
+<p id="review-feedback" role="status"></p>
+<div id="review-content"></div>
+</dialog><script src="/results.js"></script></body></html>

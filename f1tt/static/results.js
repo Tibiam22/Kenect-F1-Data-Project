@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id);
 let lastVersion='',loading=false;
+const reviewDialog=$('review-dialog');
 const fmt=ms=>ms==null?'—':`${Math.floor(ms/60000)}:${(ms%60000/1000).toFixed(3).padStart(6,'0')}`;
 let data={employees:[],sessions:[]};
 function el(tag,text){const e=document.createElement(tag);if(text!=null)e.textContent=text;return e}
@@ -7,7 +8,8 @@ function render(){
  const sessions=data.sessions.filter(s=>!$('driver-filter').value||s.employee_id===$('driver-filter').value),previous=$('attempt-filter').value;
  $('attempt-filter').replaceChildren();for(const s of sessions){const option=el('option',`${s.name} · ${s.team} · ${s.attempt_number==null?'Unnumbered':'Attempt '+s.attempt_number} · ${s.status}`);option.value=s.id;$('attempt-filter').append(option)}
  if(sessions.some(s=>s.id===previous))$('attempt-filter').value=previous;
- const s=sessions.find(s=>s.id===$('attempt-filter').value);$('results').replaceChildren();$('report').hidden=!s||document.body.dataset.readOnly==='true';
+ const s=sessions.find(s=>s.id===$('attempt-filter').value);$('results').replaceChildren();$('report').hidden=!s||readOnly;
+ $('open-review').hidden=!s||readOnly;
  if(!s){$('status').textContent='No attempts for this driver';return}
  $('status').textContent=`${s.name} · ${s.team} · ${s.attempt_number==null?'Unnumbered':'Attempt '+s.attempt_number} · ${s.mode==='timed8'?'8-minute attempt':'Historical three-lap attempt'} · ${s.status}${s.provisional?' (provisional)':''}${s.reason?' · '+s.reason:''}`;
  $('report').href='/api/attempts/'+encodeURIComponent(s.id)+'/report';$('report').download='kenect-'+s.id+'.html';
@@ -16,18 +18,18 @@ function render(){
  const history=el('section');history.className='card';history.append(el('h2','Lap history'));const scroll=el('div');scroll.className='scroll';const table=el('table'),head=el('thead'),body=el('tbody'),heading=el('tr');
  ['Lap','Lap time','Sector 1','Sector 2','Sector 3','Status'].forEach(label=>heading.append(el('th',label)));head.append(heading);
  for(const lap of s.laps){const tr=el('tr');[`${lap.ordinal}${lap.practice?' · excluded outlap':''}`,fmt(lap.time_ms),...(lap.sectors||[null,null,null]).map(fmt),lap.practice?'Excluded outlap':!lap.eligible?'Beyond scoring limit':lap.time_ms==null?'Pending game history':lap.valid?'Valid':'Invalid'].forEach(value=>tr.append(el('td',value)));body.append(tr)}
- table.append(head,body);scroll.append(table);history.append(scroll);$('results').append(summary,history);if(!readOnly)$('results').append(reviewPanel(s));
+ table.append(head,body);scroll.append(table);history.append(scroll);$('results').append(summary,history);if(reviewDialog.open)renderReview(s);
 }
 async function refresh(force=false){
  if(loading)return;
- const editing=$('results').contains(document.activeElement)||$('results').querySelector('details[open]');
+ const editing=reviewDialog.open;
  if(!force&&editing)return;
  loading=true;
  try{
   const response=await fetch('/api/results');
   if(!response.ok)throw Error('Results unavailable');
   const next=await response.json();
-  if(!force&&($('results').contains(document.activeElement)||$('results').querySelector('details[open]')))return;
+  if(!force&&reviewDialog.open)return;
   // Ignore the wall-clock countdown when refreshing historical review controls.
   const version=JSON.stringify(next,(key,value)=>key==='remaining_seconds'?undefined:value);
   if(!force&&version===lastVersion)return;
@@ -74,9 +76,19 @@ function field(form,label,type,value='',required=true){
  wrapper.append(input);form.append(wrapper);return input;
 }
 
-function reviewPanel(attempt){
- const panel=el('section');panel.className='card';
- panel.append(el('h2','Result review'),el('p',attempt.reviewed?'Reviewed':
+$('open-review').onclick=()=>{
+ const attempt=data.sessions.find(session=>session.id===$('attempt-filter').value);
+ if(!attempt)return;
+ $('review-feedback').textContent='';
+ renderReview(attempt);
+ reviewDialog.showModal();
+};
+
+function renderReview(attempt){
+ $('review-title').textContent=attempt.attempt_number==null?`Review ${attempt.name}'s attempt`:
+  `Review Attempt ${attempt.attempt_number} · ${attempt.name}`;
+ const panel=$('review-content');
+ panel.replaceChildren(el('p',attempt.reviewed?'Reviewed':
   attempt.status==='completed'?'Awaiting host review':'Review is available after completion'));
  if(attempt.status==='completed'&&!attempt.reviewed){
   const form=el('form');form.className='review-controls';
@@ -86,9 +98,9 @@ function reviewPanel(attempt){
    event.preventDefault();
    try{
     await sendReview('review',{attempt_id:attempt.id,operator:operator.value});
-    $('review-message').textContent='Attempt marked reviewed.';
+    $('review-feedback').textContent='Attempt marked reviewed.';
     await refresh(true);
-   }catch(error){$('review-message').textContent=error.message}
+   }catch(error){$('review-feedback').textContent=error.message}
   };
   panel.append(form);
  }
@@ -121,9 +133,9 @@ function reviewPanel(attempt){
      sectors:sectors.map(input=>input.valueAsNumber),valid:valid.checked,
      operator:operator.value,reason:reason.value
     });
-    $('review-message').textContent='Correction saved. Review the updated attempt before export.';
+    $('review-feedback').textContent='Correction saved. Review the updated attempt before export.';
     await refresh(true);
-   }catch(error){$('review-message').textContent=error.message}
+   }catch(error){$('review-feedback').textContent=error.message}
   };
   details.append(form);panel.append(details);
  }
@@ -138,7 +150,7 @@ function reviewPanel(attempt){
   const values=el('pre',JSON.stringify(entry.details,null,2));values.className='audit-entry';
   item.append(values);audit.append(item);
  }
- panel.append(audit);return panel;
+ panel.append(audit);
 }
 
 refresh();

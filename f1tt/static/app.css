@@ -78,3 +78,16 @@ body[data-view="tv"] .manager { display: none; }
 @media(max-width:480px) {
  .driver-identity { flex-wrap: wrap; gap: 6px; }
 }
+
+#review-dialog {
+  width: min(38rem, calc(100vw - 2rem));
+  max-height: 85dvh;
+  padding: 1.25rem;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#review-dialog::backdrop { background: rgba(0,0,0,.65); }
+#review-dialog h2 { margin: 0; }
+#review-feedback:empty { display: none; }
