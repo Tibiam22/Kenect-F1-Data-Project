@@ -1,9 +1,13 @@
-# Kenect Racing â€” recovered project
+# Kenect Racing
 
-Read RECOVERY_NOTES.md first. This is reconstructed source and requires local
-validation.
+F1 25 Time Trial collector, host controls and live spectator leaderboard. The
+receiver stores results and the audit log in SQLite. See the
+[rehearsal runbook](docs/REHEARSAL.md) for network setup, verification, backups
+and manual scoring.
 
-## Windows setup
+## Install on the receiver laptop
+
+From the source checkout in Windows PowerShell, with Python 3.12 installed:
 
 ```powershell
 py -3.12 -m venv .venv
@@ -11,103 +15,74 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m unittest discover -v
 ```
 
-Run the receiver:
+## Test without F1
 
 ```powershell
-.\.venv\Scripts\python.exe -m f1tt live --recording data\event-001.jsonl
+.\.venv\Scripts\python.exe -m scripts.demo --output data\demo-001 --interval 1
+.\.venv\Scripts\python.exe -m f1tt replay data\demo-001\synthetic.jsonl --http-port 8080 --speed 0.5 --start-delay 10
 ```
 
-Open the local receiver's browser at HTTP port 8080. The Live page links to
-Session Results. The host server binds only to 127.0.0.1.
+Open [the dashboard](http://127.0.0.1:8080) in two browser windows during the
+10-second countdown. Both should show driver swaps and standings without
+refreshing. Alex should finish at 1:30.000 with sectors of 31.000, 28.000 and
+31.000 seconds. Blair should finish at 1:33.000, a gap of +3.000 seconds. Replay
+uses an in-memory database and opens only the read-only dashboard. Omit
+`--http-port` for a JSON snapshot after playback.
 
-For optional read-only LAN viewers:
+To exercise host review, export or backup on synthetic data, stop replay and
+open the demo database in live mode. The receiver starts even with the game off.
 
 ```powershell
-.\.venv\Scripts\python.exe -m f1tt live --recording data\event-002.jsonl --spectator-port 8085
+.\.venv\Scripts\python.exe -m f1tt live --database data\demo-001\results.sqlite --recording data\demo-host-001.jsonl
 ```
 
-Spectators use the laptop's LAN IPv4 address and port 8085. Their listener rejects
-all POST commands. It is intended for your event network, not public Internet
-deployment.
+Open [Session Results](http://127.0.0.1:8080/results). Export should include both
+reviewed drivers. Try a correction to see the export require another review.
 
-## F1 settings
-
-Enable UDP telemetry, select the 2025 packet format, disable broadcast, and target
-the collector laptop's reachable IPv4 address on UDP port 20777. Start with 20 Hz.
-Both computers must remain connected to the local network, even if Steam is offline.
-Allow the game's inbound UDP traffic through the receiver's Windows Firewall.
-
-Real-device connectivity and game timing parity are not established by this
-reconstruction.
-
-## Rules
-
-- Add/select an employee. Racing team comes from participant packets.
-- Start begins an eight-minute wall-clock window.
-- The lap underway at assignment is excluded.
-- Every subsequent eligible valid full lap can set the result.
-- A lap started before zero may finish after zero.
-- End finishes early and retains completed eligible laps.
-- Running results are provisional.
-- Invalid and pending laps cannot win.
-- Session, car, racing-team or known-track changes abort an active attempt.
-- Counter rollback/flashback blocks new attempts until a new game session.
-- Receiver restart aborts active attempts.
-- Historical three-lap replay is retained as a compatibility path.
-
-Times are integer milliseconds. Lap ownership is unique by game session UID,
-player car and game lap number. History supplies authoritative sector times and
-validity. Missing history remains pending.
-
-Equal-time ordering is only a deterministic display order. The new official tie
-policy and PostgreSQL ranking implementation remain undecided.
-
-## Live and Results
-
-Live includes speed, gear-relative RPM arc, DRS, pedals, timer, employee/event
-position, rotating tilted track trace, sector comparisons, a six-card readout row,
-and scrollable standings.
-
-The decorative terrain does not represent measured elevation. The track outline
-builds as motion data arrives. Reduced-motion browser preferences stop rotation.
-
-Session Results includes lap history, validity, consistency spread, theoretical
-best and sector differences against one completed reference lap. Timing alone
-does not establish a braking-point or racing-line cause.
-
-Fuel, ERS, wear and damage values may be fixed/reset in Time Trial. Prioritize
-timing, driving inputs, temperatures and pressures.
-
-## Recording and replay
-
-Use a NEW capture filename each time. Existing recordings are never overwritten.
+## Start the receiver for live driving
 
 ```powershell
-.\.venv\Scripts\python.exe -m f1tt replay data\event-001.jsonl
+.\.venv\Scripts\python.exe -m f1tt live --database data\rehearsal.sqlite --recording data\rehearsal-001.jsonl --spectator-port 8085
 ```
 
-Replay uses an isolated in-memory database and original event times. It does not
-change the live database.
+Open [Host controls](http://127.0.0.1:8080) on the receiver laptop. Open
+`http://LAPTOP_IP:8085` on the TV or spectator device. The spectator listener
+rejects host commands and serves live updates via SSE. Use a new capture filename
+each time. Reuse the event database on a receiver restart and use a fresh one
+for a different event or track.
 
-Raw JSONL captures contain format metadata, initial database state, receive times,
-raw base64 datagrams and host commands.
+## Scoring
 
-## Reports and email
+- Start opens an eight-minute window. The lap underway at assignment is the
+  excluded opening partial lap. The first three subsequent full laps are
+  eligible, including attempts marked invalid or pending. Extra laps can be
+  recorded for review.
+- A lap started before zero may finish after zero. End stops the attempt early
+  and keeps completed eligible laps.
+- History supplies lap validity and all three sectors. A pending or invalid
+  lap cannot score. Invalid, pending, excluded and stale sectors have gray
+  cues. Purple marks event-best pace, green marks personal-best pace, and
+  yellow marks slower pace. Tentative live splits are compared to valid
+  eligible laps from completed attempts.
+- Repeat attempts contribute to the employee's best and second-best valid
+  laps. A missing second lap sorts behind a recorded second lap at the same best
+  time. Employees still tied share a position, with the next position skipped.
+  Team and sectors come from the lap that set the best time.
+- Setup, assist and car/team changes are logged while the attempt continues
+  within the same game session. A different lap stream starts with a partial
+  lap. A game session change, track change, flashback or receiver restart aborts
+  the active attempt. Completed attempts and their audit logs stay in SQLite.
+- Running standings can change. The final CSV requires reviewed completed
+  attempts. Late history can reconcile pending timing. Manual corrections are
+  logged and retained when later game history disagrees. A scoring change or
+  new discrepancy requires another review.
+- Earlier database attempts and version 1 and 2 captures retain their original
+  eligibility limits. The three-full-lap cap applies to new timed attempts.
 
-Host attempt logs offer a printable report and a mailto email draft. Download the
-report, print it to PDF if desired, attach it manually and send through your mail app.
-The application does not automatically send email or attach files.
+Synthetic replay verifies software behavior. Use the real capture and the
+runbook to verify timing parity and Quest stability on the intended equipment.
 
-## Synthetic sample
+## Attempt reports
 
-From the source checkout:
-
-```powershell
-.\.venv\Scripts\python.exe -m scripts.demo --output data\demo-001
-.\.venv\Scripts\python.exe -m f1tt live --database data\demo-001\results.sqlite --recording data\demo-view-001.jsonl
-```
-
-Sample data is synthetic and is not proof of game timing parity.
-
-SQL views: v_lap_facts and v_session_metrics.
-See docs/LEARNING_ROADMAP.md for the next development exercises.
+The host can download a printable attempt report or open a draft in their email
+app. To share the report as a PDF, print it to PDF and attach it to the draft.

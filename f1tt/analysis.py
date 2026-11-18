@@ -4,19 +4,19 @@ from zoneinfo import ZoneInfo
 
 
 def clock(ms):
-    return "â€”" if ms is None else f"{ms // 60000}:{ms % 60000 / 1000:06.3f}"
+    return "—" if ms is None else f"{ms // 60000}:{ms % 60000 / 1000:06.3f}"
 
 
 def valid_laps(attempt):
     return [
         lap for lap in attempt["laps"]
-        if not lap["practice"] and lap["valid"] and lap["sectors"]
+        if lap.get("eligible", not lap["practice"]) and lap["valid"] and lap["sectors"]
         and lap["time_ms"] is not None
     ]
 
 
 def analyze(attempt, reference=None):
-    eligible = [lap for lap in attempt["laps"] if not lap["practice"]]
+    eligible = [lap for lap in attempt["laps"] if lap.get("eligible", not lap["practice"])]
     valid = valid_laps(attempt)
     invalid = sum(lap["time_ms"] is not None and not lap["valid"] for lap in eligible)
     pending = sum(lap["time_ms"] is None for lap in eligible)
@@ -78,6 +78,8 @@ def results_dataset(state):
             elif other["session"] != attempt["session"]:
                 continue
             for lap in valid_laps(other):
+                if not lap.get("scored", True):
+                    continue
                 candidates.append({
                     "name": other["name"], "team": other["team"],
                     "time_ms": lap["time_ms"], "sectors": lap["sectors"],
@@ -97,7 +99,9 @@ def report(state, attempt_id):
     esc = lambda value: escape(str(value))
     rows = []
     for lap in attempt["laps"]:
-        label = f"Lap {lap['ordinal']}" + (" Â· excluded outlap" if lap["practice"] else "")
+        label = f"Lap {lap['ordinal']}" + (" · excluded outlap" if lap["practice"] else "")
+        if not lap["practice"] and not lap.get("eligible", True):
+            label += " · beyond scoring limit"
         status = "Pending" if lap["time_ms"] is None else "Valid" if lap["valid"] else "Invalid"
         values = [
             label, clock(lap["time_ms"]),
@@ -113,11 +117,11 @@ def report(state, attempt_id):
         '<style>body{font:16px system-ui;max-width:1000px;margin:35px auto;padding:20px}'
         'table{width:100%;border-collapse:collapse}td,th{padding:10px;text-align:left;'
         'border-bottom:1px solid #ccc}</style>'
-        f'<h1>Kenect Racing Â· {esc(attempt["name"])}</h1>'
+        f'<h1>Kenect Racing · {esc(attempt["name"])}</h1>'
         f'<p>Racing team: {esc(attempt["team"])}</p>'
-        f'<p>Status: {esc(attempt["status"])} Â· Best scored lap: '
+        f'<p>Status: {esc(attempt["status"])} · Best scored lap: '
         f'<strong>{clock(attempt["best_ms"])}</strong></p>'
-        f'<p>Attempt: {esc(attempt["id"])} Â· Started {esc(started)} (America/Denver)</p>'
+        f'<p>Attempt: {esc(attempt["id"])} · Started {esc(started)} (America/Denver)</p>'
         '<table><thead><tr><th>Lap</th><th>Lap time</th><th>S1</th><th>S2</th>'
         '<th>S3</th><th>Status</th></tr></thead><tbody>'
         + "".join(rows) +

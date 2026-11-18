@@ -1,56 +1,57 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kenect Racing Â· Live</title><link rel="stylesheet" href="/app.css"></head>
+<title>Kenect Racing · Live</title><link rel="stylesheet" href="/app.css"></head>
 <body data-view="tv">
-<header><div><small>KENECT Â· RECOVERED PROJECT</small><h1>Kenect Racing</h1></div>
+<header><div><h1>Kenect Racing</h1></div>
 <nav><a href="/results">Session Results</a><button id="tv">TV view</button>
 <button id="host">Host controls</button><button id="full">Full screen</button></nav></header>
-<p id="connection">Waiting for receiver</p><p id="error" role="alert"></p>
+<p id="connection" role="status">Waiting for receiver</p><p id="error" role="alert"></p>
 <main id="live">
 <div class="driver"><div><small>CURRENT DRIVER</small><h2 id="driver-name">Select a driver</h2></div>
 <div><p id="stage">Ready</p><strong id="timer">08:00</strong></div></div>
 <div class="cockpit">
 <div class="left">
-<div id="speed-panel" class="card speed"><small>SPEED Â· GEAR RPM</small>
+<div id="speed-panel" class="card speed"><small>SPEED · GEAR RPM</small>
 <svg id="gauge" viewBox="0 0 220 165" role="img" aria-label="Waiting for speed">
 <path class="gauge-base" d="M30 135 A92 92 0 1 1 190 135"/>
 <path id="arc" d="M30 135 A92 92 0 1 1 190 135" pathLength="100" stroke-dasharray="0 100"/>
-<text id="speed" x="110" y="105" text-anchor="middle">â€”</text>
+<text id="speed" x="110" y="105" text-anchor="middle">—</text>
 <text class="unit" x="110" y="130" text-anchor="middle">KM/H</text></svg>
 <strong id="drs">DRS unavailable</strong></div>
-<div class="two"><div class="card"><small>GEAR</small><strong id="gear">â€”</strong></div>
-<div class="card"><small>ENGINE RPM</small><strong id="rpm">â€”</strong></div></div>
-<div class="card pedal"><span>Throttle <b id="throttle-value">â€”</b></span><div class="bar"><i id="throttle"></i></div></div>
-<div class="card pedal"><span>Brake <b id="brake-value">â€”</b></span><div class="bar"><i id="brake"></i></div></div>
+<div class="two"><div class="card"><small>GEAR</small><strong id="gear">—</strong></div>
+<div class="card"><small>ENGINE RPM</small><strong id="rpm">—</strong></div></div>
+<div class="card pedal"><span>Throttle <b id="throttle-value">—</b></span><div class="bar"><i id="throttle"></i></div></div>
+<div class="card pedal"><span>Brake <b id="brake-value">—</b></span><div class="bar"><i id="brake"></i></div></div>
 </div>
 <div class="card map"><div class="heading"><small>LIVE TRACK MAP</small><span id="track-name">Driven path</span></div>
 <svg id="map" viewBox="0 0 420 300" role="img" aria-label="Live driven track">
 <g id="rotor"><g id="terrain"></g><path id="shadow"/><path id="road"/>
 <g id="segments"></g><g id="boundaries"></g><g id="cars"></g></g><g id="boxes"></g></svg>
-<small id="reference">No reference lap</small><small>Stylized terrain Â· not measured elevation</small></div>
+<small id="reference">No reference lap</small><small>Stylized terrain · not measured elevation</small></div>
 <div class="right"><div class="card artwork"><small>CAR ARTWORK</small><img id="car-art" src="/car.svg" alt="Car artwork placeholder"><small id="car-team">Waiting for participants</small></div>
 <div class="card conditions"><small>CAR DATA</small><div id="conditions"></div></div></div>
 </div>
 <div class="readouts">
-<div class="card"><small>LAP</small><strong id="lap">â€”</strong></div>
+<div class="card"><small>LAP</small><strong id="lap">—</strong></div>
 <div class="card"><small>EVENT POSITION</small><strong id="position">Unranked</strong><small id="position-name"></small></div>
-<div class="card sector" id="s1-card"><small>SECTOR 1</small><strong id="s1">â€”</strong><small id="s1-note"></small></div>
-<div class="card sector" id="s2-card"><small>SECTOR 2</small><strong id="s2">â€”</strong><small id="s2-note"></small></div>
-<div class="card sector" id="s3-card"><small>SECTOR 3</small><strong id="s3">â€”</strong><small id="s3-note"></small></div>
-<div class="card"><small>LAP TIME</small><strong id="lap-time">â€”</strong><small id="validity"></small></div>
+<div class="card sector" id="s1-card"><small>SECTOR 1</small><strong id="s1">—</strong><small id="s1-note"></small></div>
+<div class="card sector" id="s2-card"><small>SECTOR 2</small><strong id="s2">—</strong><small id="s2-note"></small></div>
+<div class="card sector" id="s3-card"><small>SECTOR 3</small><strong id="s3">—</strong><small id="s3-note"></small></div>
+<div class="card"><small>LAP TIME</small><strong id="lap-time">—</strong><small id="validity"></small></div>
 </div></main>
-<section id="standings" class="card"><div class="heading"><h2>Standings</h2><small>Best valid lap Â· deterministic display order</small></div>
-<div class="scroll"><table><thead><tr><th>Position</th><th>Employee</th><th>Racing team</th><th>Best lap</th><th data-sector="1">Sector 1</th><th data-sector="2">Sector 2</th><th data-sector="3">Sector 3</th></tr></thead><tbody id="ranks"></tbody></table></div></section>
+<section id="standings" class="card"><div class="heading"><h2>Standings</h2><small>Best valid lap · ties use second-best</small></div>
+<div class="scroll"><table><thead><tr><th>Position</th><th>Employee</th><th>Racing team</th><th>Best lap</th><th>Gap</th><th data-sector="1">Sector 1</th><th data-sector="2">Sector 2</th><th data-sector="3">Sector 3</th></tr></thead><tbody id="ranks"></tbody></table></div></section>
 <section class="card manager"><h2>Host controls</h2>
 <form id="employee-form"><input id="employee-name" aria-label="Employee name" maxlength="100" placeholder="Employee name" required><button>Add employee</button></form>
 <select id="employee" aria-label="Selected employee"></select><button id="start">Start attempt</button><button id="end">End attempt</button>
-<p>Eight minutes from Start. Exclude the lap underway. A full lap begun before zero may finish. End retains completed eligible laps.</p>
+<p>The first three full laps can score. Finish the lap already underway when time expires.</p><p><a href="/results">Review and correct results</a> · <a href="/api/backup">Download SQLite backup</a></p>
 <label>Map reference <select id="reference-mode"><option value="driver">Current driver best</option><option value="event">Event best</option></select></label>
 <label>Results email <input type="email" id="email" aria-label="Results email"></label>
 <label>Car image <input id="art-input" type="file" accept="image/png,image/jpeg,image/webp"></label><button id="art-reset">Reset image</button>
 <details><summary>Sector columns</summary><label><input type="checkbox" data-column="1" checked>Sector 1</label><label><input type="checkbox" data-column="2" checked>Sector 2</label><label><input type="checkbox" data-column="3" checked>Sector 3</label></details>
+<details><summary>UDP receiver</summary><p id="receiver-status"></p></details>
 <h2>Attempts</h2><div id="attempts"></div>
 </section>
-<footer><span class="purple">â— Event best</span><span class="green">â— Personal best</span><span class="yellow">â— Slower</span><span class="red">â— Invalid</span></footer>
+<footer><span class="purple">● Event best</span><span class="green">● Personal best</span><span class="yellow">● Slower</span><span class="gray">● Pending, invalid or excluded</span></footer>
 <script src="/live.js"></script></body></html>

@@ -13,46 +13,50 @@ from f1tt.analysis import analyze, report
 from f1tt.web import server
 
 
-def header(kind, frame, session=100):
+def header(kind, frame, session=100, player=0):
     return struct.pack(
         "<HBBBBBQfIIBB", 2025, 25, 1, 0, 1, kind,
-        session, float(frame), frame, frame, 0, 255
+        session, float(frame), frame, frame, player, 255
     )
 
 
-def lap(number, frame, session=100):
+def lap(number, frame, session=100, player=0):
     cars = bytearray(57 * 22)
-    cars[33] = number
-    return header(2, frame, session) + cars + bytes(2)
+    cars[57 * player + 33] = number
+    return header(2, frame, session, player) + cars + bytes(2)
 
 
-def participants(frame, team=8):
+def participants(frame, team=8, session=100, player=0):
     cars = bytearray(57 * 22)
-    cars[3] = team
-    cars[5] = 4
-    cars[7:19] = b"Lando Norris"
-    cars[44] = 3
-    cars[45:54] = bytes([255,128,0,20,20,20,255,255,255])
-    return header(4, frame) + bytes([1]) + cars
+    offset = 57 * player
+    cars[offset + 3] = team
+    cars[offset + 5] = 4
+    cars[offset + 7:offset + 19] = b"Lando Norris"
+    cars[offset + 44] = 3
+    cars[offset + 45:offset + 54] = bytes([255,128,0,20,20,20,255,255,255])
+    return header(4, frame, session, player) + bytes([player + 1]) + cars
 
 
-def history(times, frame, invalid=()):
+def history(times, frame, invalid=(), session=100, car=0, player=0):
     records = bytearray(14 * 100)
     for i, total in enumerate(times):
-        values = [total // 3, total // 3, total - 2 * (total // 3)]
+        if isinstance(total, (list, tuple)):
+            values = total
+            total = sum(values)
+        else:
+            values = [total // 3, total // 3, total - 2 * (total // 3)]
         parts = [part for value in values for part in (value % 60000, value // 60000)]
         struct.pack_into(
             "<IHBHBHBB", records, i * 14, total, *parts,
             0 if i + 1 in invalid else 15
         )
-    return header(11, frame) + bytes([0,len(times),0,0,0,0,0]) + records + bytes(24)
+    return header(11, frame, session, player) + bytes([car,len(times),0,0,0,0,0]) + records + bytes(24)
 
 
 class RecoveryTests(unittest.TestCase):
     def setUp(self):
         self.now = 1000.0
         self.engine = Engine(clock=lambda: self.now)
-#import-rest
         self.addCleanup(self.engine.close)
         self.service = Service(self.engine)
         self.person = self.service.command("employee", {"name": "Alex <script>", "team": "Finance"})
@@ -88,14 +92,14 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(attempt["race_team_id"], 8)
         self.assertEqual(attempt["deadline"], 1480)
 
-    def test_more_than_three_laps_and_finish_lap_after_zero(self):
+    def test_extra_full_laps_are_recorded_without_scoring(self):
         self.start()
         for timestamp, number, frame in (
             (1010,2,3),(1100,3,4),(1190,4,5),(1280,5,6),(1370,6,7)
         ):
             self.at(timestamp, number, frame)
         self.service.packet(history([1000,91000,90000,89000,88000], 8))
-        self.assertEqual(self.engine.snapshot()["standings"][0]["best_ms"], 88000)
+        self.assertEqual(self.engine.snapshot()["standings"][0]["best_ms"], 89000)
         self.at(1481, 6, 9)
         self.assertEqual(self.engine.snapshot()["attempts"][0]["phase"], "finish_current_lap")
         self.at(1490, 7, 10)
@@ -105,7 +109,7 @@ class RecoveryTests(unittest.TestCase):
         result = self.engine.snapshot()
         self.assertEqual(result["attempts"][0]["status"], "completed")
         self.assertEqual(len(result["attempts"][0]["laps"]), 6)
-        self.assertEqual(result["standings"][0]["best_ms"], 87000)
+        self.assertEqual(result["standings"][0]["best_ms"], 89000)
 
     def test_exact_zero_does_not_start_another_scored_lap(self):
         self.start()
@@ -144,12 +148,13 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual([row["lap"] for row in a["laps"]],[1,2])
         self.assertEqual(a["best_ms"],90000)
 
-    def test_team_change_aborts(self):
+    def test_team_change_is_logged_without_aborting(self):
         self.start()
         self.service.packet(participants(10,team=1))
         a = self.engine.snapshot()["attempts"][0]
-        self.assertEqual(a["status"],"aborted")
+        self.assertEqual(a["status"],"armed")
         self.assertEqual(a["team"],"McLaren")
+        self.assertEqual(a["log"][-1]["details"]["team_id"], {"before": 8, "after": 1})
 
     def test_session_change_aborts_and_retired_packets_are_ignored(self):
         self.start()
@@ -229,7 +234,7 @@ class RecoveryTests(unittest.TestCase):
             base = f"http://127.0.0.1:{http.server_port}"
             with urlopen(base+"/api/state") as response:
                 self.assertEqual(response.status,200)
-            for endpoint in ("start","end","employees","select"):
+            for endpoint in ("start","end","employees","select","correct","review"):
                 request = Request(base+"/api/"+endpoint,b"{}",{"Content-Type":"application/json"})
                 with self.assertRaises(HTTPError) as error:
                     urlopen(request)

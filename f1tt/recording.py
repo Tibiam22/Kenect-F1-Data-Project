@@ -10,7 +10,7 @@ class Recording:
         self.file = open(path, "x", encoding="utf-8")
         self.started = time.monotonic_ns()
         self.write({
-            "kind": "metadata", "recording_version": 2,
+            "kind": "metadata", "recording_version": 3,
             "packet_format": 2025, "packet_version": 1,
             "decoder": "f1-packets==2025.1.1",
         })
@@ -35,7 +35,9 @@ class Service:
         self.rejected = 0
         self.last_error = None
         if recording:
-            recording.write({"kind": "state", "state": engine.export_state()})
+            recording.write({
+                "kind": "state", "state": engine.export_state(), "received_at": engine.clock(),
+            })
 
     def packet(self, raw, source=None, now=None):
         with self.lock:
@@ -67,25 +69,30 @@ class Service:
                 payload = {"now": self.engine.clock(), "mode": "timed8", **payload}
                 result = self.engine.start(
                     payload["employee_id"], payload.get("id"),
-                    payload["now"], payload["mode"]
+                    payload["now"], payload["mode"], payload.get("scored_limit", 3)
                 )
                 payload["id"] = result
             elif command == "end":
                 payload = {"now": self.engine.clock(), **payload}
                 self.engine.end(payload["now"])
                 result = None
+            elif command in ("correct", "review"):
+                payload = {"now": self.engine.clock(), **payload}
+                getattr(self.engine, command)(**payload)
+                result = None
             else:
                 raise ValueError("Unknown command")
             if self.recording:
                 self.recording.write({
                     "kind": "command", "command": command, "payload": payload,
+                    "received_at": self.engine.clock(),
                 })
             return result
 
-    def snapshot(self):
+    def snapshot(self, include_log=True):
         with self.lock:
             return {
-                **self.engine.snapshot(),
+                **self.engine.snapshot(include_log),
                 "receiver": {
                     "received": self.received, "rejected": self.rejected,
                     "last_error": self.last_error,
@@ -93,19 +100,25 @@ class Service:
             }
 
 
-def replay(path, service, speed=0):
+def replay(path, service, speed=0, advance_clock=False):
     if speed < 0:
         raise ValueError("Replay speed must be zero or positive")
     with open(path, encoding="utf-8-sig") as stream:
         header = json.loads(next(stream))
         if (
             header.get("kind") != "metadata"
-            or header.get("recording_version") not in (1, 2)
+            or header.get("recording_version") not in (1, 2, 3)
             or header.get("packet_format") != 2025
         ):
             raise ValueError("Unsupported recording")
         service.virtual_now = header.get("timestamp_ns", 0) / 1e9
-        service.engine.clock = lambda: service.virtual_now
+        anchor = (service.virtual_now, time.monotonic())
+
+        def clock():
+            virtual, wall = anchor
+            return virtual + (time.monotonic() - wall if advance_clock else 0)
+
+        service.engine.clock = clock
         previous = 0
         for line in stream:
             event = json.loads(line)
@@ -116,8 +129,9 @@ def replay(path, service, speed=0):
                 time.sleep((offset - previous) / 1e9 / speed)
             previous = offset
             service.virtual_now = event.get(
-                "received_at", event["timestamp_ns"] / 1e9
+                "received_at", event.get("payload", {}).get("now", event["timestamp_ns"] / 1e9)
             )
+            anchor = (service.virtual_now, time.monotonic())
             if event["kind"] == "state":
                 service.engine.restore_state(event["state"])
             elif event["kind"] == "packet":
@@ -129,6 +143,8 @@ def replay(path, service, speed=0):
                 payload = event["payload"]
                 if header["recording_version"] == 1 and event["command"] == "start":
                     payload = {"mode": "three_lap", **payload}
+                if header["recording_version"] in (1, 2) and event["command"] == "start":
+                    payload = {"scored_limit": None, **payload}
                 service.command(event["command"], payload)
             else:
                 raise ValueError("Unknown recording event")

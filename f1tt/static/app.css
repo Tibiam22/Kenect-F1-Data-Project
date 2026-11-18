@@ -5,3 +5,13 @@ body[data-view=host] #live{display:grid;gap:16px;margin:18px 0}body[data-view=ho
 @media(max-width:959px){#live{display:grid;gap:16px;margin:18px 0}.cockpit{grid-template-columns:1fr 1fr}.left{min-height:350px}.map{min-height:350px}.right{grid-column:span 2;grid-template-columns:1fr 1fr;grid-template-rows:260px}.readouts{grid-template-columns:repeat(3,minmax(0,1fr))}header{flex-wrap:wrap}nav{flex-wrap:wrap}#standings{margin:16px 0}}
 @media(max-width:550px){.cockpit{grid-template-columns:1fr}.right{grid-column:auto;grid-template-columns:1fr;grid-template-rows:250px 110px}.readouts{grid-template-columns:repeat(2,minmax(0,1fr))}footer{flex-wrap:wrap;gap:8px 20px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.gray { color: var(--muted); }
+#connection { color: var(--yellow); }
+#connection[data-fresh="true"] { color: var(--green); }
+td small { display: block; color: var(--muted); font-size: .75rem; margin-top: .2rem; }
+.review-controls { display: grid; gap: .75rem; margin: 1rem 0; }
+.review-controls label { display: inline-flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.review-controls input[type="number"] { width: 8rem; }
+.audit-entry { white-space: pre-wrap; overflow-wrap: anywhere; }
+body[data-view="tv"] .manager { display: none; }
