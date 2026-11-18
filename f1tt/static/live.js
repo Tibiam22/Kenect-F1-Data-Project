@@ -156,6 +156,7 @@ function updateDrs(open){
 }
 function updateAttemptControls(active, id, lapFresh, live, blocked){
  const reason=!streamConnected?'Connect to the receiver to start an attempt.':
+  active?.phase==='finish_current_lap'?'Let the driver finish this lap. The attempt will end automatically at the line.':
   active?'Attempt in progress. Use End attempt to stop early.':
   !id?'Add or select an employee.':
   blocked||(!lapFresh?'Waiting for fresh lap data from F1 25. Enter Time Trial to begin.':
@@ -407,7 +408,7 @@ function render(s){
  const t=fresh(live,6)?s.telemetry:{},lap=live.lap;
  const remaining=active?.remaining_seconds;
  $('timer').textContent=remaining==null?'08:00':`${Math.floor(Math.ceil(remaining)/60).toString().padStart(2,'0')}:${(Math.ceil(remaining)%60).toString().padStart(2,'0')}`;
- const stage=active?.phase==='finish_current_lap'?'Time up · finish current lap':
+ const stage=active?.phase==='finish_current_lap'?'00:00 reached · finish this lap':
   active?.phase==='expired_outlap'?'Time expired during outlap':
   active?.phase==='practice'?'Practice · excluded outlap':
   active?.timed_lap>active?.scored_limit?'Extra lap · unscored':

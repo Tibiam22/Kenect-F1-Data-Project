@@ -359,7 +359,7 @@ class Engine:
         for lap_number in owned:
             self._own(attempt, lap_number, now)
         if boundary >= attempt["deadline"]:
-            reason = "timer expired; final eligible lap finished"
+            reason = "timer expired; final lap recorded"
             if previous == self.segment_start:
                 reason = "time expired before a full lap started"
             if number - previous > 1:
