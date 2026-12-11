@@ -3,6 +3,12 @@
 Read RECOVERY_NOTES.md first. This is reconstructed source and requires local
 validation.
 
+## Dashboard preview
+
+![Kenect Racing dashboard with synthetic driver standings](./docs/images/live-dashboard.png)
+
+Screenshot from a local run of the [rehearsal branch](https://github.com/Tibiam22/Kenect-F1-Data-Project/tree/kenect-rehearsal) with synthetic results.
+
 ## Windows setup
 
 ```powershell
