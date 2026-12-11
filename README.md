@@ -8,6 +8,12 @@ and manual scoring.
 For event-day setup, backups, and offline scoring, open the
 [event-day checklist](docs/EVENT-DAY.md).
 
+## Dashboard preview
+
+![Kenect Racing dashboard with synthetic driver standings](./docs/images/live-dashboard.png)
+
+The dashboard shows the standings from a local run with two synthetic drivers. Live telemetry panels are idle in this capture.
+
 ## Install on the receiver laptop
 
 From the source checkout in Windows PowerShell, with Python 3.12 installed:
